@@ -4,9 +4,9 @@ import uuid
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_current_user, require_roles, TokenData
 from app.database import get_db
-from app.db_models import ScheduleDB, TaskDB, NotificationDB, CorridorWindowDB, CorridorDB, BundleDB
+from app.db_models import ScheduleDB, TaskDB, NotificationDB, CorridorWindowDB, CorridorDB, BundleDB, ConflictDB
 from app.errors import ProblemException
 from app.models import ScheduledBlock, ValidationCheck, ValidationResult
 from app.realtime import broadcast_event
@@ -75,13 +75,13 @@ def generate_master_schedule(db: Session = Depends(get_db)):
                 tasks_count=len(task_ids),
                 priority="High",
                 bundle_id=f"BUN-{w.corridor}-{w.id[-4:]}",
-                status="Approved",
-                traffic_block_granted=True,
-                power_block_granted="Traction Distribution" in depts,
-                controller_approval="Granted by Sr. DOM / Operations Planning",
+                status="Proposed",
+                traffic_block_granted=False,
+                power_block_granted=False,
+                controller_approval="Pending Section Controller Review",
                 speed_restriction_kmph=30,
                 efficiency_gain_percent=38.5,
-                ptw_status="Issued",
+                ptw_status="Pending",
                 safety_validated=True,
                 caution_order_generated=False,
                 created_at=datetime.utcnow()
@@ -90,8 +90,8 @@ def generate_master_schedule(db: Session = Depends(get_db)):
             generated.append(sch)
 
             for t in corr_tasks:
-                t.status = "Scheduled"
-                t.hitl_status = "CONTROLLER_APPROVED"
+                t.status = "Proposed"
+                t.hitl_status = "PENDING_REVIEW"
     else:
         # Fallback if no windows in DB
         corrs = db.query(CorridorDB).all() or []
@@ -117,13 +117,13 @@ def generate_master_schedule(db: Session = Depends(get_db)):
                 tasks_count=len(task_ids),
                 priority="High",
                 bundle_id=f"BUN-{c.code}-01",
-                status="Approved",
-                traffic_block_granted=True,
-                power_block_granted=True,
-                controller_approval="Granted by Sr. DOM / Operations Planning",
+                status="Proposed",
+                traffic_block_granted=False,
+                power_block_granted=False,
+                controller_approval="Pending Section Controller Review",
                 speed_restriction_kmph=30,
                 efficiency_gain_percent=35.0,
-                ptw_status="Issued",
+                ptw_status="Pending",
                 safety_validated=True,
                 caution_order_generated=False,
                 created_at=datetime.utcnow()
@@ -132,11 +132,11 @@ def generate_master_schedule(db: Session = Depends(get_db)):
             generated.append(sch)
 
             for t in corr_tasks:
-                t.status = "Scheduled"
-                t.hitl_status = "CONTROLLER_APPROVED"
+                t.status = "Proposed"
+                t.hitl_status = "PENDING_REVIEW"
 
     db.commit()
-    broadcast_event("SCHEDULE_APPROVED", {"count": len(generated)})
+    broadcast_event("SCHEDULE_PROPOSED", {"count": len(generated)})
     broadcast_event("METRICS_UPDATED", {"reason": "SCHEDULE_GENERATED"})
     return [s.to_dict() for s in generated]
 
@@ -150,7 +150,14 @@ def get_schedule(schedule_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{schedule_id}/approve", response_model=dict)
-def approve_schedule(schedule_id: str, db: Session = Depends(get_db)):
+def approve_schedule(
+    schedule_id: str,
+    db: Session = Depends(get_db),
+    current_user: TokenData = Depends(require_roles("PLANNER_ADMIN", "FIELD_CONTROLLER", "ADMIN"))
+):
+    import hashlib
+    from app.db_models import AuditLogDB
+
     block = db.query(ScheduleDB).filter(ScheduleDB.id == schedule_id).first()
     if block is None:
         raise ProblemException(404, "Not Found", f"Scheduled block '{schedule_id}' does not exist in database.")
@@ -158,7 +165,48 @@ def approve_schedule(schedule_id: str, db: Session = Depends(get_db)):
     if block.status == "Published":
         raise ProblemException(409, "Conflict", f"Block '{schedule_id}' has already been published to COA/FOIS.")
 
+    # Safety check: ensure no active open conflicts exist for the associated tasks or corridor
+    if block.task_ids:
+        open_conflicts = db.query(ConflictDB).filter(ConflictDB.status.in_(["Open", "OPEN"])).all()
+        for c in open_conflicts:
+            if set(c.task_ids or []).intersection(set(block.task_ids)):
+                raise ProblemException(
+                    409,
+                    "Safety Conflict",
+                    f"Cannot approve schedule block '{schedule_id}'. Active safety conflict '{c.id}' ({c.description}) involves block tasks. Resolve conflict prior to controller approval."
+                )
+
+    u_name = getattr(current_user, "username", None) or (current_user.get("username") if isinstance(current_user, dict) else "Controller")
+    u_role = getattr(current_user, "role", None) or (current_user.get("role") if isinstance(current_user, dict) else "FIELD_CONTROLLER")
+    raw_sig = f"{u_name}:SCHEDULE_APPROVE:{schedule_id}:{datetime.utcnow().isoformat()}"
+    sig = f"IR-CRIS-SIG-{u_name}-{hashlib.sha256(raw_sig.encode()).hexdigest()[:16].upper()}"
+
     block.status = "Approved"
+    block.controller_approval = f"Granted by {u_name} ({u_role}) [Sig: {sig[:14]}...]"
+    block.traffic_block_granted = True
+    block.power_block_granted = True
+    block.ptw_status = "Issued"
+
+    # Update associated tasks to Scheduled / CONTROLLER_APPROVED
+    for t_id in (block.task_ids or []):
+        t = db.query(TaskDB).filter(TaskDB.id == t_id).first()
+        if t:
+            t.status = "Scheduled"
+            t.hitl_status = "CONTROLLER_APPROVED"
+            t.granted_time = f"{block.duration_hours} hrs"
+            t.updated_at = datetime.utcnow()
+
+    # Record in Audit Log
+    audit = AuditLogDB(
+        user_id=u_name,
+        action="SCHEDULE_BLOCK_APPROVED",
+        resource_type="Schedule",
+        resource_id=block.id,
+        details=f"{u_name} ({u_role}) approved corridor schedule {block.block_code or block.id} for corridor {block.corridor}. Sig: {sig}",
+        timestamp=datetime.utcnow()
+    )
+    db.add(audit)
+
     db.commit()
     db.refresh(block)
 
@@ -181,13 +229,18 @@ def approve_schedule(schedule_id: str, db: Session = Depends(get_db)):
     broadcast_event("NOTIFICATION_CREATED", notif_entry.to_dict())
 
     broadcast_event("SCHEDULE_APPROVED", block.to_dict())
+    broadcast_event("CONTROLLER_APPROVED", {"scheduleId": block.id, "controller": u_name, "digitalSignature": sig})
     broadcast_event("METRICS_UPDATED", {"reason": "SCHEDULE_APPROVED"})
 
     return block.to_dict()
 
 
 @router.post("/{schedule_id}/publish", response_model=dict)
-def publish_schedule(schedule_id: str, db: Session = Depends(get_db)):
+def publish_schedule(
+    schedule_id: str,
+    db: Session = Depends(get_db),
+    current_user: TokenData = Depends(require_roles("PLANNER_ADMIN", "FIELD_CONTROLLER", "ADMIN"))
+):
     block = db.query(ScheduleDB).filter(ScheduleDB.id == schedule_id).first()
     if block is None:
         raise ProblemException(404, "Not Found", f"Scheduled block '{schedule_id}' does not exist in database.")

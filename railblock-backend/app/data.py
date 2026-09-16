@@ -32,10 +32,14 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+# DEPRECATED LEGACY FORMULA:
+# Authoritative priority calculation is strictly delegated to app.services.priority_engine.calculate_system_priority
 def priority_score(severity_weight: int, overdue_days: int) -> int:
-    """Simplified scoring model: severity dominates, overdue days add urgency."""
-    score = severity_weight * 20 + overdue_days * 1.5
-    return int(min(100, round(score)))
+    """[DEPRECATED]: Redirects to standard deterministic scoring rule."""
+    sev = "Critical" if severity_weight >= 4 else ("High" if severity_weight == 3 else ("Medium" if severity_weight == 2 else "Low"))
+    from app.services.priority_engine import calculate_system_priority
+    return calculate_system_priority(maintenance_type="TRACK", defect_severity=sev, overdue_days=overdue_days)["priorityScore"]
+
 
 
 # ---------------------------------------------------------------------------

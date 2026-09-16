@@ -23,6 +23,7 @@ from app.errors import ProblemException
 from app.models import OptimizationRequest, OptimizationResponse
 from app.realtime import broadcast_event
 from app.routers.ml_optimization import predict_task_ml
+from app.services.conflict_detector import evaluate_two_tasks_conflict
 
 router = APIRouter(prefix="/api/optimization", tags=["Optimization Engine"], dependencies=[Depends(get_current_user)])
 
@@ -30,6 +31,28 @@ ENGINE_NAME = "ML-Assisted 2-Pass Greedy Constraint Satisfaction + Shadow Bundli
 logger = logging.getLogger("railblock.optimization")
 
 _SEVERITY_RANK = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
+
+
+def _has_hard_conflict_with_any(task: dict, group: List[dict], open_conflicts: List[ConflictDB]) -> bool:
+    """
+    Returns True if task has an active ConflictDB record or physical resource collision
+    (TRACK_OCCUPANCY_COLLISION or SECTION_ASSET_CONTENTION) with any task in group.
+    """
+    tid = task.get("id")
+    for existing in group:
+        eid = existing.get("id")
+        for c in open_conflicts:
+            c_task_ids = set(c.task_ids or [])
+            if tid in c_task_ids and eid in c_task_ids:
+                return True
+        c_eval = evaluate_two_tasks_conflict(task, existing)
+        if c_eval and (
+            c_eval.get("conflictType") in ("TRACK_OCCUPANCY_COLLISION", "SECTION_ASSET_CONTENTION")
+            or c_eval.get("type") in ("TRACK_OCCUPANCY_COLLISION", "SECTION_ASSET_CONTENTION")
+            or c_eval.get("severity") == "Critical"
+        ):
+            return True
+    return False
 
 
 def _in_range(date_str: str, start: str, end: str) -> bool:
@@ -95,6 +118,9 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
     db_corridors = db.query(CorridorDB).all()
     all_corridor_codes = [c.code for c in db_corridors] or ["NDLS-GZB", "DDU-PRYJ", "BCT-ST", "HWH-KGP"]
     corridors = body.corridors or all_corridor_codes
+
+    # Fetch active open conflicts to prevent bundling conflicting requests
+    open_conflicts = db.query(ConflictDB).filter(ConflictDB.status.in_(["Open", "OPEN"])).all()
 
     # Fetch all tasks awaiting scheduling
     db_pending = db.query(TaskDB).filter(TaskDB.status.in_(["Pending", "Approved"])).all()
@@ -195,6 +221,9 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             req_dur = task_ml_meta[tid]["requestedDurationHours"]
             if req_dur > capacity:
                 continue
+            # Hard Constraint 4: Hard Safety Conflict Guard (Do not bundle clashing tasks)
+            if _has_hard_conflict_with_any(task, packed, open_conflicts):
+                continue
             packed.append(task)
 
         if not packed:
@@ -293,10 +322,10 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             "tasksCount": len(packed),
             "priority": top_severity,
             "bundleId": bundle_id,
-            "status": "Approved",
-            "trafficBlockGranted": traffic_granted,
-            "powerBlockGranted": power_granted,
-            "controllerApproval": "Granted (Chief Controller/DLI)",
+            "status": "Proposed",
+            "trafficBlockGranted": False,
+            "powerBlockGranted": False,
+            "controllerApproval": "Pending Section Controller Review",
             "speedRestrictionKmph": block_speed_restriction,
             "efficiencyGainPercent": efficiency_gain if efficiency_gain > 0 else 35.0,
             "requestedDurationHours": blk_req_dur,
@@ -307,6 +336,9 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             "mlAssisted": blk_ml_assisted,
             "constraintStatus": constraint_status,
             "selectionReason": selection_reason,
+            "requiresHitl": True,
+            "hitlStatus": "PENDING_REVIEW",
+            "ptwStatus": "Pending",
         }
         scheduled_blocks.append(block)
 
@@ -325,13 +357,13 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             tasks_count=len(packed),
             priority=top_severity,
             bundle_id=bundle_id,
-            status="Approved",
-            traffic_block_granted=traffic_granted,
-            power_block_granted=power_granted,
-            controller_approval="Granted (Chief Controller/DLI)",
+            status="Proposed",
+            traffic_block_granted=False,
+            power_block_granted=False,
+            controller_approval="Pending Section Controller Review",
             speed_restriction_kmph=block_speed_restriction,
             efficiency_gain_percent=block["efficiencyGainPercent"],
-            ptw_status="Issued",
+            ptw_status="Pending",
             safety_validated=True,
             caution_order_generated=False,
             created_at=datetime.utcnow()
@@ -351,139 +383,159 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
         if not tasks_in_group:
             continue
 
-        planned_max = max(task_ml_meta[t["id"]]["planningDurationHours"] for t in tasks_in_group)
-        used_hours = min(planned_max, body.maxBlockDurationHours or 4.0)
-        block_duration = round(used_hours, 2)
+        # Partition remaining tasks into compatible subgroups with ZERO hard physical conflicts
+        compatible_subgroups: List[List[dict]] = []
+        for t in tasks_in_group:
+            placed = False
+            for g in compatible_subgroups:
+                if not _has_hard_conflict_with_any(t, g, open_conflicts):
+                    g.append(t)
+                    placed = True
+                    break
+            if not placed:
+                compatible_subgroups.append([t])
 
-        for task in tasks_in_group:
-            assigned_task_ids.add(task["id"])
+        for sub_tasks in compatible_subgroups:
+            if not sub_tasks:
+                continue
 
-        departments = sorted({t["department"] for t in tasks_in_group})
-        task_ids = [t["id"] for t in tasks_in_group]
-        top_severity = max(tasks_in_group, key=lambda t: _SEVERITY_RANK.get(t.get("severity", "Medium"), 0)).get("severity", "High")
-        traffic_granted = True
-        power_granted = any(t.get("requiresPowerBlock") for t in tasks_in_group) or any("traction" in str(d).lower() or "trd" in str(d).lower() for d in departments)
-        speed_restrictions = [t["speedRestrictionKmph"] for t in tasks_in_group if t.get("speedRestrictionKmph")]
-        block_speed_restriction = min(speed_restrictions) if speed_restrictions else 30
+            planned_max = max(task_ml_meta[t["id"]]["planningDurationHours"] for t in sub_tasks)
+            used_hours = min(planned_max, body.maxBlockDurationHours or 4.0)
+            block_duration = round(used_hours, 2)
 
-        individual_hours = sum(task_ml_meta[t["id"]]["requestedDurationHours"] for t in tasks_in_group)
-        blk_req_dur = round(max(task_ml_meta[t["id"]]["requestedDurationHours"] for t in tasks_in_group), 2)
-        blk_pred_dur = round(max(task_ml_meta[t["id"]]["predictedDurationHours"] for t in tasks_in_group), 2)
-        blk_overrun_pct = round(max(task_ml_meta[t["id"]]["overrunRiskPercent"] for t in tasks_in_group), 1)
-        blk_buffer_mins = max(task_ml_meta[t["id"]]["recommendedBufferMinutes"] for t in tasks_in_group)
-        blk_plan_dur = round(max(task_ml_meta[t["id"]]["planningDurationHours"] for t in tasks_in_group), 2)
-        blk_ml_assisted = any(task_ml_meta[t["id"]]["mlAssisted"] for t in tasks_in_group)
+            for task in sub_tasks:
+                assigned_task_ids.add(task["id"])
 
-        efficiency_gain = round(((individual_hours - block_duration) / individual_hours) * 100, 1) if (len(tasks_in_group) > 1 and individual_hours > 0) else 32.5
-        bundle_id = None
+            departments = sorted({t["department"] for t in sub_tasks})
+            task_ids = [t["id"] for t in sub_tasks]
+            top_severity = max(sub_tasks, key=lambda t: _SEVERITY_RANK.get(t.get("severity", "Medium"), 0)).get("severity", "High")
+            traffic_granted = False
+            power_granted = False
+            speed_restrictions = [t["speedRestrictionKmph"] for t in sub_tasks if t.get("speedRestrictionKmph")]
+            block_speed_restriction = min(speed_restrictions) if speed_restrictions else 30
 
-        if len(tasks_in_group) > 1:
-            bundle_id = f"BUN-{uuid.uuid4().hex[:6].upper()}"
-            bundle_dict = {
-                "id": bundle_id,
+            individual_hours = sum(task_ml_meta[t["id"]]["requestedDurationHours"] for t in sub_tasks)
+            blk_req_dur = round(max(task_ml_meta[t["id"]]["requestedDurationHours"] for t in sub_tasks), 2)
+            blk_pred_dur = round(max(task_ml_meta[t["id"]]["predictedDurationHours"] for t in sub_tasks), 2)
+            blk_overrun_pct = round(max(task_ml_meta[t["id"]]["overrunRiskPercent"] for t in sub_tasks), 1)
+            blk_buffer_mins = max(task_ml_meta[t["id"]]["recommendedBufferMinutes"] for t in sub_tasks)
+            blk_plan_dur = round(max(task_ml_meta[t["id"]]["planningDurationHours"] for t in sub_tasks), 2)
+            blk_ml_assisted = any(task_ml_meta[t["id"]]["mlAssisted"] for t in sub_tasks)
+
+            efficiency_gain = round(((individual_hours - block_duration) / individual_hours) * 100, 1) if (len(sub_tasks) > 1 and individual_hours > 0) else 0.0
+            bundle_id = None
+
+            # Only propose candidate bundle if multi-task and compatible
+            if len(sub_tasks) > 1:
+                bundle_id = f"BUN-{uuid.uuid4().hex[:6].upper()}"
+                bundle_dict = {
+                    "id": bundle_id,
+                    "corridor": corr,
+                    "date": date_str,
+                    "departments": departments,
+                    "taskIds": task_ids,
+                    "windowId": f"WIN-SYN-{corr}",
+                    "downtimeSavedHours": round(max(0.0, individual_hours - block_duration), 2),
+                    "status": "Candidate",
+                }
+                new_bundles.append(bundle_dict)
+
+                db_bundle = BundleDB(
+                    id=bundle_id,
+                    code=bundle_id,
+                    name=f"Integrated Shadow Bundle {bundle_id}",
+                    corridor=corr,
+                    date=date_str,
+                    start_time="01:30",
+                    end_time="04:30",
+                    duration_hours=block_duration,
+                    task_ids=task_ids,
+                    departments=departments,
+                    window_id=None,
+                    downtime_saved_hours=round(max(0.0, individual_hours - block_duration), 2),
+                    status="Candidate"
+                )
+                db.add(db_bundle)
+
+            corr_name = _corridor_name_from_db(corr, db)
+            block_id = f"SCH-{uuid.uuid4().hex[:6].upper()}"
+            block_code = f"BLK-{corr}-{datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+
+            constraint_status = {
+                "corridorMatch": True,
+                "dateMatch": True,
+                "capacityValid": True,
+                "noConflict": True,
+                "safetyValidated": True,
+            }
+            selection_reason = (
+                f"Synthesized night window for corridor {corr}; accommodated {blk_buffer_mins}m ML safety buffer "
+                f"({blk_overrun_pct}% max overrun risk); multi-department shadow bundling applied."
+                if blk_ml_assisted else
+                f"Synthesized dynamic night window for corridor {corr}; standard deterministic shadow bundling applied."
+            )
+
+            block = {
+                "id": block_id,
+                "blockCode": block_code,
                 "corridor": corr,
+                "corridorName": corr_name,
                 "date": date_str,
+                "startTime": "01:30",
+                "endTime": "04:30",
+                "durationHours": block_duration,
                 "departments": departments,
                 "taskIds": task_ids,
-                "windowId": f"WIN-SYN-{corr}",
-                "downtimeSavedHours": round(max(0.0, individual_hours - block_duration), 2),
-                "status": "Candidate",
+                "tasksCount": len(sub_tasks),
+                "priority": top_severity,
+                "bundleId": bundle_id,
+                "status": "Proposed",
+                "trafficBlockGranted": False,
+                "powerBlockGranted": False,
+                "controllerApproval": "Pending Section Controller Review",
+                "speedRestrictionKmph": block_speed_restriction,
+                "efficiencyGainPercent": efficiency_gain,
+                "requestedDurationHours": blk_req_dur,
+                "predictedDurationHours": blk_pred_dur,
+                "overrunRiskPercent": blk_overrun_pct,
+                "recommendedBufferMinutes": blk_buffer_mins,
+                "planningDurationHours": blk_plan_dur,
+                "mlAssisted": blk_ml_assisted,
+                "constraintStatus": constraint_status,
+                "selectionReason": selection_reason,
+                "requiresHitl": True,
+                "hitlStatus": "PENDING_REVIEW",
+                "ptwStatus": "Pending",
             }
-            new_bundles.append(bundle_dict)
+            scheduled_blocks.append(block)
 
-            db_bundle = BundleDB(
-                id=bundle_id,
-                code=bundle_id,
-                name=f"Integrated Shadow Bundle {bundle_id}",
+            db_schedule = ScheduleDB(
+                id=block_id,
+                block_id=block_id,
+                block_code=block_code,
                 corridor=corr,
+                corridor_name=corr_name,
                 date=date_str,
                 start_time="01:30",
                 end_time="04:30",
                 duration_hours=block_duration,
-                task_ids=task_ids,
                 departments=departments,
-                window_id=None,
-                downtime_saved_hours=round(max(0.0, individual_hours - block_duration), 2),
-                status="Candidate"
+                task_ids=task_ids,
+                tasks_count=len(sub_tasks),
+                priority=top_severity,
+                bundle_id=bundle_id,
+                status="Proposed",
+                traffic_block_granted=False,
+                power_block_granted=False,
+                controller_approval="Pending Section Controller Review",
+                speed_restriction_kmph=block_speed_restriction,
+                efficiency_gain_percent=efficiency_gain,
+                ptw_status="Pending",
+                safety_validated=True,
+                caution_order_generated=False,
+                created_at=datetime.utcnow()
             )
-            db.add(db_bundle)
-
-        corr_name = _corridor_name_from_db(corr, db)
-        block_id = f"SCH-{uuid.uuid4().hex[:6].upper()}"
-        block_code = f"BLK-{corr}-{datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
-
-        constraint_status = {
-            "corridorMatch": True,
-            "dateMatch": True,
-            "capacityValid": True,
-            "noConflict": True,
-            "safetyValidated": True,
-        }
-        selection_reason = (
-            f"Synthesized night window for corridor {corr}; accommodated {blk_buffer_mins}m ML safety buffer "
-            f"({blk_overrun_pct}% max overrun risk); multi-department shadow bundling applied."
-            if blk_ml_assisted else
-            f"Synthesized dynamic night window for corridor {corr}; standard deterministic shadow bundling applied."
-        )
-
-        block = {
-            "id": block_id,
-            "blockCode": block_code,
-            "corridor": corr,
-            "corridorName": corr_name,
-            "date": date_str,
-            "startTime": "01:30",
-            "endTime": "04:30",
-            "durationHours": block_duration,
-            "departments": departments,
-            "taskIds": task_ids,
-            "tasksCount": len(tasks_in_group),
-            "priority": top_severity,
-            "bundleId": bundle_id,
-            "status": "Approved",
-            "trafficBlockGranted": traffic_granted,
-            "powerBlockGranted": power_granted,
-            "controllerApproval": "Granted (Chief Section Controller)",
-            "speedRestrictionKmph": block_speed_restriction,
-            "efficiencyGainPercent": efficiency_gain,
-            "requestedDurationHours": blk_req_dur,
-            "predictedDurationHours": blk_pred_dur,
-            "overrunRiskPercent": blk_overrun_pct,
-            "recommendedBufferMinutes": blk_buffer_mins,
-            "planningDurationHours": blk_plan_dur,
-            "mlAssisted": blk_ml_assisted,
-            "constraintStatus": constraint_status,
-            "selectionReason": selection_reason,
-        }
-        scheduled_blocks.append(block)
-
-        db_schedule = ScheduleDB(
-            id=block_id,
-            block_id=block_id,
-            block_code=block_code,
-            corridor=corr,
-            corridor_name=corr_name,
-            date=date_str,
-            start_time="01:30",
-            end_time="04:30",
-            duration_hours=block_duration,
-            departments=departments,
-            task_ids=task_ids,
-            tasks_count=len(tasks_in_group),
-            priority=top_severity,
-            bundle_id=bundle_id,
-            status="Approved",
-            traffic_block_granted=traffic_granted,
-            power_block_granted=power_granted,
-            controller_approval="Granted (Chief Section Controller)",
-            speed_restriction_kmph=block_speed_restriction,
-            efficiency_gain_percent=efficiency_gain,
-            ptw_status="Issued",
-            safety_validated=True,
-            caution_order_generated=False,
-            created_at=datetime.utcnow()
-        )
-        db.add(db_schedule)
+            db.add(db_schedule)
 
     scheduled_task_objs = [t for t in eligible_tasks if t["id"] in assigned_task_ids]
     not_scheduled_count = max(0, len(eligible_tasks) - len(scheduled_task_objs))
@@ -493,27 +545,19 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
     saved_hours = round(max(0.0, manual_hours - optimized_hours), 2)
     saved_percent = round((saved_hours / manual_hours) * 100, 1) if manual_hours else 0.0
 
-    # Resolve conflicts in DB
-    db_conflicts = db.query(ConflictDB).filter(ConflictDB.status == "Open").all()
+    # SAFETY INVARIANT: Optimizer must NEVER resolve active ConflictDB records.
+    # Conflicts must remain Open/Active until an authorized human explicitly resolves them through the HITL workflow.
     conflicts_resolved = 0
-
-    for conflict in db_conflicts:
-        conflict_task_ids = set(conflict.task_ids or [])
-        if conflict_task_ids and conflict_task_ids.issubset(assigned_task_ids):
-            conflict.status = "Resolved"
-            conflict.resolution = "Resolved via shadow block bundling inside synthesized night window."
-            conflicts_resolved += 1
 
     total_window_hours = sum(w.get("durationHours", 3.0) for w in raw_windows) or (len(scheduled_blocks) * 3.0) or 1.0
     utilization = round(min(100.0, (optimized_hours / total_window_hours) * 100), 1) if total_window_hours else 85.0
 
-    # Update tasks status to Scheduled in DB
+    # Update tasks status to Proposed in DB (human controller approval required)
     for t_obj in scheduled_task_objs:
         t_record = db.query(TaskDB).filter(TaskDB.id == t_obj["id"]).first()
         if t_record:
-            t_record.status = "Scheduled"
-            t_record.hitl_status = "CONTROLLER_APPROVED"
-            t_record.granted_time = f"{t_record.duration_hours} hrs"
+            t_record.status = "Proposed"
+            t_record.hitl_status = "PENDING_REVIEW"
             t_record.updated_at = datetime.utcnow()
 
     execution_ms = int((time.perf_counter() - started) * 1000) or 1
@@ -568,9 +612,9 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
         notif_id = f"NOTIF-{uuid.uuid4().hex[:8].upper()}"
         notif_entry = NotificationDB(
             id=notif_id,
-            type="success",
-            title=f"Optimization Run Completed: {len(scheduled_task_objs)} Tasks Scheduled",
-            message=f"ML-assisted solver generated {len(scheduled_blocks)} corridor maintenance blocks ({ml_assisted_count} ML-informed), scheduling {len(scheduled_task_objs)} tasks and saving {saved_hours} hours downtime.",
+            type="info",
+            title=f"Optimization Proposal Generated: {len(scheduled_task_objs)} Tasks Scheduled",
+            message=f"ML-assisted solver generated {len(scheduled_blocks)} proposed corridor maintenance blocks, awaiting Section Controller review.",
             timestamp="Just now",
             read=False,
             category="Optimization",
@@ -584,7 +628,7 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
 
     # Broadcast real-time events to all connected clients
     broadcast_event("OPTIMIZATION_COMPLETED", result)
-    broadcast_event("SCHEDULE_APPROVED", {"count": len(scheduled_blocks)})
+    broadcast_event("SCHEDULE_PROPOSED", {"count": len(scheduled_blocks)})
     broadcast_event("METRICS_UPDATED", {"reason": "OPTIMIZATION_COMPLETED"})
 
     return result

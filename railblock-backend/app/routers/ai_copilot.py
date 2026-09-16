@@ -25,8 +25,10 @@ from app.models import (
     GroundedCitation
 )
 from app.realtime import broadcast_event
+from app.services.priority_engine import calculate_system_priority
 
 router = APIRouter(prefix="/api/ai", tags=["RAIL-GPT & AI Copilot"], dependencies=[Depends(get_current_user)])
+
 
 
 # ---------------------------------------------------------------------------
@@ -213,41 +215,43 @@ def apply_ai_recommendation(body: ApplyRecommendationRequest, db: Session = Depe
         start_time=body.startTime,
         end_time=body.endTime,
         duration_hours=body.durationHours,
-        status="Approved",
+        status="Proposed",
         departments=body.departments,
         task_ids=body.taskIds,
         tasks_count=len(body.taskIds),
         priority="High",
-        traffic_block_granted=True,
-        power_block_granted=any("traction" in str(d).lower() or "electrical" in str(d).lower() for d in body.departments),
-        controller_approval="Granted via AI Recommendation",
+        traffic_block_granted=False,
+        power_block_granted=False,
+        controller_approval="Pending Section Controller Review",
         speed_restriction_kmph=body.speedRestrictionKmph or 30,
         efficiency_gain_percent=60.0,
-        ptw_status="Issued",
+        ptw_status="Pending",
         safety_validated=True,
-        caution_order_generated=True,
+        caution_order_generated=False,
         created_at=datetime.utcnow()
     )
 
     db.add(new_schedule)
 
-    # Update associated tasks to Scheduled
+    # Update associated tasks to Proposed (requiring HITL review)
     for tid in body.taskIds:
         t = db.query(TaskDB).filter(TaskDB.id == tid).first()
         if t:
-            t.status = "Scheduled"
-            t.hitl_status = "CONTROLLER_APPROVED"
+            t.status = "Proposed"
+            t.hitl_status = "PENDING_REVIEW"
 
     db.commit()
 
-    broadcast_event("SCHEDULE_APPROVED", new_schedule.to_dict())
+    broadcast_event("SCHEDULE_PROPOSED", new_schedule.to_dict())
     broadcast_event("METRICS_UPDATED", {"reason": "APPLY_AI_RECOMMENDATION"})
 
     return {
         "success": True,
         "blockId": block_id,
         "blockCode": block_code,
-        "message": f"Block '{block_code}' successfully committed to Master Schedule."
+        "requiresHitl": True,
+        "hitlStatus": "PENDING_REVIEW",
+        "message": f"Block '{block_code}' successfully proposed to Master Schedule for Human-In-The-Loop review."
     }
 
 
@@ -318,9 +322,16 @@ def parse_field_voice_memo(
     if "critical" in raw_lower or "fracture" in raw_lower or "emergency" in raw_lower or "broken" in raw_lower:
         severity = "Critical"
 
-    task_id = f"TSK-VOICE-{uuid.uuid4().hex[:6].upper()}"
-
     if body.autoIngestTask:
+        prio_res = calculate_system_priority(
+            maintenance_type=mtype if "mtype" in locals() else "TRACK",
+            defect_severity=severity,
+            traffic_impact_status="Line Closed" if severity == "Critical" else "Regulated",
+            asset_condition="IMMINENT_FAILURE" if severity == "Critical" else "DEGRADED",
+            overdue_days=0,
+            corridor=body.corridor or "NDLS-GZB"
+        )
+        task_id = f"TSK-VOICE-{uuid.uuid4().hex[:6].upper()}"
         new_task = TaskDB(
             id=task_id,
             source="VOICE_RADIO",
@@ -339,7 +350,13 @@ def parse_field_voice_memo(
             severity=severity,
             severity_weight=3 if severity == "High" else 4,
             overdue_days=0,
-            priority_score=85 if severity == "Critical" else 65,
+            priority_score=prio_res["priorityScore"],
+            priority_band=prio_res["priorityBand"],
+            priority_breakdown=prio_res["breakdown"],
+            priority_rationale=prio_res["rationale"],
+            priority_reasons=prio_res["reasons"],
+            priority_calculated_at=datetime.utcnow(),
+            priority_engine_version=prio_res.get("engineVersion", "3.0"),
             status="Pending",
             hitl_status="PENDING_REVIEW",
             requested_date=datetime.utcnow().strftime("%Y-%m-%d"),

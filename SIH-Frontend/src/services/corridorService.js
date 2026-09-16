@@ -44,5 +44,21 @@ export const corridorService = {
     const window = windowsState.find(w => w.id === id);
     if (!window) throw new Error(`Window ${id} not found`);
     return window;
+  },
+
+  async getLocationHierarchy() {
+    if (!USE_MOCK) {
+      const res = await apiClient.get('/corridors/locations/hierarchy');
+      if (res) return res;
+    }
+    return {};
+  },
+
+  async getTaxonomy() {
+    if (!USE_MOCK) {
+      const res = await apiClient.get('/corridors/taxonomy');
+      if (res) return res;
+    }
+    return {};
   }
 };

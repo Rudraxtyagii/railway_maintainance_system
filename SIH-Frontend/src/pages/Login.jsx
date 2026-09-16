@@ -88,6 +88,37 @@ export const Login = () => {
               </p>
             </div>
 
+            {/* Quick Demo Credentials Bar */}
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                <span>DEMO CREDENTIALS (CLICK TO FILL)</span>
+                <span className="font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                  pw: Password123!
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Sr. DOM (Admin)', user: 'planner.admin' },
+                  { label: 'Civil Track (DEN)', user: 'engineer.ndls' },
+                  { label: 'S&T (Signals)', user: 'snt.user' },
+                  { label: 'TRD (OHE)', user: 'trd.user' },
+                  { label: 'Section Controller', user: 'field.controller' },
+                ].map((acc) => (
+                  <button
+                    key={acc.user}
+                    type="button"
+                    onClick={() => {
+                      setEmailOrUsername(acc.user);
+                      setPassword('Password123!');
+                    }}
+                    className="text-[11px] font-medium px-2 py-1 bg-white hover:bg-rail-50 text-slate-700 hover:text-rail-900 border border-slate-200 rounded transition shadow-xs"
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">

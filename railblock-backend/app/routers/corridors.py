@@ -1,6 +1,10 @@
-from typing import List, Optional
+"""
+Authoritative Corridors, Location Registry & Maintenance Taxonomy Router (v3.0)
+Serves structured location hierarchy and domain maintenance categories.
+"""
+from typing import List, Optional, Dict, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
@@ -8,11 +12,16 @@ from app.database import get_db
 from app.db_models import CorridorDB, CorridorWindowDB
 from app.data import CORRIDOR_WINDOWS, CORRIDORS
 from app.models import Corridor, CorridorWindow
+from app.domain.railway_registry import (
+    get_location_hierarchy,
+    get_corridor_sections,
+    STRUCTURED_MAINTENANCE_TAXONOMY,
+)
 
 router = APIRouter(prefix="/api/corridors", tags=["Corridors"], dependencies=[Depends(get_current_user)])
 
 
-@router.get("", response_model=List[Corridor])
+@router.get("", response_model=List[dict])
 def list_corridors(db: Session = Depends(get_db)):
     corridors = db.query(CorridorDB).all()
     if corridors:
@@ -20,7 +29,37 @@ def list_corridors(db: Session = Depends(get_db)):
     return CORRIDORS
 
 
-@router.get("/windows", response_model=List[CorridorWindow])
+@router.get("/locations/hierarchy", response_model=Dict[str, Any])
+def get_locations_hierarchy_endpoint():
+    """
+    Returns the authoritative persistent Indian Railways location hierarchy:
+    Zone -> Division -> Corridor -> Section -> Station -> Track/Asset.
+    Guaranteed deterministic and non-random.
+    """
+    return get_location_hierarchy()
+
+
+@router.get("/taxonomy", response_model=Dict[str, Any])
+def get_maintenance_taxonomy_endpoint():
+    """
+    Returns structured Indian Railways maintenance taxonomy:
+    Category -> Subtype -> Default Durations, Traffic/Power Isolation, and Rules.
+    """
+    return STRUCTURED_MAINTENANCE_TAXONOMY
+
+
+@router.get("/{corridor_code}/sections", response_model=Dict[str, Any])
+def get_corridor_sections_endpoint(corridor_code: str):
+    """
+    Returns sections, stations, lines, and assets for a given corridor.
+    """
+    data = get_corridor_sections(corridor_code.upper())
+    if not data:
+        raise HTTPException(status_code=404, detail=f"Corridor '{corridor_code}' not found in registry.")
+    return data
+
+
+@router.get("/windows", response_model=List[dict])
 def list_corridor_windows(
     corridor: Optional[str] = Query(None),
     date: Optional[str] = Query(None),
@@ -47,4 +86,3 @@ def list_corridor_windows(
     if status and status.upper() != "ALL":
         results = [w for w in results if w["status"].lower() == status.lower()]
     return results
-

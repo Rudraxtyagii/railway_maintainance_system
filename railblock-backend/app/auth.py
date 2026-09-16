@@ -21,9 +21,25 @@ from app.errors import ProblemException
 
 JWT_SECRET = os.environ.get("JWT_SECRET") or os.environ.get("RAILBLOCK_JWT_SECRET", "super-secret-railblock-key-2026-production-secure")
 JWT_ALGORITHM = "HS256"
-JWT_EXPIRY_HOURS = 168  # 7 days
-
+JWT_EXPIRY_HOURS = int(os.environ.get("JWT_EXPIRY_HOURS", "12"))
 _bearer_scheme = HTTPBearer(auto_error=False)
+
+
+class TokenData:
+    """Authentication user token payload model."""
+    def __init__(self, username: str, role: Optional[str] = None, department: Optional[str] = None):
+        self.username = username
+        self.role = role
+        self.department = department
+
+    def __getitem__(self, item):
+        return getattr(self, item, None)
+
+    def get(self, item, default=None):
+        return getattr(self, item, default)
+
+    def to_dict(self):
+        return {"username": self.username, "role": self.role, "department": self.department}
 
 
 # ---------------------------------------------------------------------------

@@ -454,7 +454,7 @@ export const Dashboard = () => {
           />
           <KpiCard
             title="Approved & Scheduled"
-            value={recentTasks.filter(t => (t.status === 'Approved' || t.status === 'Scheduled' || t.hitlStatus === 'CONTROLLER_APPROVED') && (t.department === userDepartment || (t.department && userDepartment && t.department.toLowerCase().includes(userDepartment.toLowerCase())))).length}
+            value={recentTasks.filter(t => (t.status === 'Approved' || t.hitlStatus === 'CONTROLLER_APPROVED') && (t.department === userDepartment || (t.department && userDepartment && t.department.toLowerCase().includes(userDepartment.toLowerCase())))).length}
             subtitle="Sanctioned Corridors"
             icon={CheckCircle2}
             statusColor="green"

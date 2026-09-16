@@ -148,14 +148,14 @@ export const OptimizationEngine = () => {
       setInputs(updatedInputs);
 
       addToast({
-        title: 'Optimization Complete',
-        message: `Generated ${result.scheduledBlocks?.length || 0} optimized block windows (${result.summary?.tasksScheduled || 0} tasks scheduled). Saved ${result.summary?.downtimeSavedHours || 0} hours of corridor downtime.`,
+        title: 'Optimization Complete — Blocks Proposed',
+        message: `Generated ${result.scheduledBlocks?.length || 0} proposed block windows (${result.summary?.tasksScheduled || 0} tasks scheduled). Awaiting Field Controller sanction. Saved ${result.summary?.downtimeSavedHours || 0} hours downtime.`,
         type: 'success'
       });
 
       // Broadcast to other components (Dashboard, Master Schedule, Header)
       window.dispatchEvent(new CustomEvent('railblock:data_changed', { detail: { action: 'OPTIMIZATION_COMPLETED' } }));
-      window.dispatchEvent(new CustomEvent('railblock:schedule_approved', { detail: result }));
+      window.dispatchEvent(new CustomEvent('railblock:schedule_proposed', { detail: result }));
     } catch (err) {
       setOptimizing(false);
       addToast({ title: 'Optimization Failed', message: err.message, type: 'error' });
@@ -382,27 +382,31 @@ export const OptimizationEngine = () => {
                       <CheckCircle2 className="w-6 h-6" />
                     </div>
                     <div>
-                      <h3 className="text-base font-bold font-mono">
-                        OPTIMIZATION RUN COMPLETED SUCCESSFULLY
+                      <h3 className="text-base font-bold font-mono flex items-center gap-2">
+                        <span>OPTIMIZATION COMPLETED • BLOCKS PROPOSED</span>
+                        <span className="text-[10px] bg-amber-400 text-slate-950 font-bold px-2 py-0.5 rounded">
+                          HITL Review Required
+                        </span>
                       </h3>
                       <p className="text-xs text-emerald-200 mt-0.5">
-                        Optimization ID: <strong>{results.optimizationId}</strong> • Solver Time: {results.executionTimeMs}ms
+                        Optimization ID: <strong>{results.optimizationId}</strong> • Solver Time: {results.executionTimeMs}ms • Human Controller Sanction Required
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => navigate('/validation')}
-                      className="px-3 py-1.5 bg-white text-emerald-900 rounded-md text-xs font-bold hover:bg-emerald-50 transition-colors shadow-sm"
+                      onClick={() => navigate('/hitl-review')}
+                      className="px-3.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-md text-xs font-bold transition-colors shadow-sm flex items-center gap-1"
                     >
-                      Validate Schedule
+                      <span>Submit to Controller</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => navigate('/schedule')}
                       className="px-3 py-1.5 bg-emerald-800 text-white rounded-md text-xs font-bold hover:bg-emerald-700 transition-colors border border-emerald-600"
                     >
-                      View in Master Schedule
+                      View Schedule
                     </button>
                   </div>
                 </div>

@@ -12,29 +12,36 @@ from app.db_models import KnowledgeChunkDB, TaskDB, ConflictDB, CorridorWindowDB
 from app.rag.knowledge_base import IR_KNOWLEDGE_BASE
 from app.models import GroundedCitation, RAGQueryResponse
 
+STOPWORDS = {
+    "what", "is", "the", "of", "and", "how", "to", "in", "on", "for", "with", "at", "by", "from",
+    "up", "about", "into", "over", "after", "can", "you", "tell", "me", "do", "does", "did", "a",
+    "an", "as", "are", "was", "were", "be", "been", "being", "have", "has", "had", "this", "that",
+    "these", "those", "i", "we", "he", "she", "it", "they"
+}
+
 
 def _score_chunk(chunk: dict, query_tokens: List[str]) -> float:
     """Computes TF/keyword relevance score for a regulatory knowledge chunk."""
-    text = (
-        f"{chunk.get('title', '')} {chunk.get('content', '')} "
-        f"{chunk.get('manual_name', '')} {chunk.get('rule_number', '')} "
-        f"{' '.join(chunk.get('tags', []))}"
-    ).lower()
-
+    """Computes relevance score using exact word boundaries and knowledge tags."""
     score = 0.0
+    rule_no = chunk.get("rule_number", "").lower()
+    manual = chunk.get("manual_name", "").lower()
+    title = chunk.get("title", "").lower()
+    tags = [str(t).lower() for t in chunk.get("tags", [])]
+    text = (chunk.get("content", "") + " " + title).lower()
+    words_in_text = set(re.findall(r"\b\w+\b", text))
+
     for tok in query_tokens:
-        if not tok or len(tok) < 2:
-            continue
-        if tok in chunk.get("rule_number", "").lower():
+        if tok in rule_no:
+            score += 12.0
+        if tok in manual:
             score += 10.0
-        if tok in chunk.get("manual_name", "").lower():
+        if tok in title.split():
             score += 8.0
-        if tok in chunk.get("title", "").lower():
-            score += 5.0
-        if tok in chunk.get("tags", []):
-            score += 4.0
-        count = text.count(tok)
-        score += min(count * 1.5, 6.0)
+        if tok in tags:
+            score += 6.0
+        if tok in words_in_text:
+            score += 3.0
 
     return score
 
@@ -55,9 +62,12 @@ def retrieve_relevant_rules(query: str, db: Optional[Session] = None, top_k: int
     if not chunks:
         chunks = IR_KNOWLEDGE_BASE
 
-    # Tokenize query
+    # Tokenize query excluding stopwords
     clean_q = re.sub(r"[^\w\s-]", " ", query.lower())
-    tokens = [t.strip() for t in clean_q.split() if len(t.strip()) > 1]
+    tokens = [t.strip() for t in clean_q.split() if len(t.strip()) > 2 and t.strip() not in STOPWORDS]
+
+    if not tokens:
+        return []
 
     scored = []
     for c in chunks:
@@ -75,13 +85,14 @@ def retrieve_relevant_rules(query: str, db: Optional[Session] = None, top_k: int
         if score > 0:
             scored.append((score, c_dict))
 
-    # Sort descending by relevance
+    # Filter by minimum relevance threshold (score >= 6.0)
+    scored = [item for item in scored if item[0] >= 6.0]
     scored.sort(key=lambda x: x[0], reverse=True)
     if scored:
         return [item[1] for item in scored[:top_k]]
 
-    # Fallback to general G&SR / ACTM chunks if no direct token match
-    return [chunks[0], chunks[1]] if len(chunks) >= 2 else chunks
+    # No grounded match above threshold
+    return []
 
 
 def verify_hallucination_and_grounding(text: str, retrieved_rules: List[dict]) -> tuple[bool, List[GroundedCitation]]:
@@ -138,6 +149,22 @@ def answer_rag_query(query: str, corridor_context: Optional[str] = None, db: Opt
             }
         except Exception:
             live_ctx = {"databaseState": "Active Standby"}
+
+    # Strict Grounding Check: If no rules match above threshold, refuse hallucinated answer
+    if not relevant_rules:
+        return RAGQueryResponse(
+            query=query,
+            answerMarkdown="Insufficient grounded information available in official Indian Railways manuals (G&SR, ACTM, IRPWM, BWM). Please refine your query using railway operational, maintenance, traction, or safety terminology.",
+            citations=[],
+            groundedInRules=False,
+            hallucinationCheckPassed=True,
+            liveSystemContext=live_ctx,
+            suggestedActions=[
+                {"label": "Consult General Rules (G&SR)", "action": "SEARCH", "target": "25kV OHE isolation"},
+                {"label": "Consult IRPWM Track Rules", "action": "SEARCH", "target": "Deep screening speed restriction"}
+            ],
+            timestamp=datetime.utcnow().isoformat() + "Z"
+        )
 
     # 3. Construct Grounded Factual Response
     suggested_actions = []

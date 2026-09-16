@@ -79,6 +79,8 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
+        import traceback
+        traceback.print_exc()
         return _problem_response(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "Internal Server Error", "An unexpected error occurred."
+            status.HTTP_500_INTERNAL_SERVER_ERROR, "Internal Server Error", f"An unexpected error occurred: {exc}"
         )

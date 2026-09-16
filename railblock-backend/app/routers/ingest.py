@@ -23,15 +23,11 @@ from app.models import (
 )
 from app.realtime import broadcast_event
 
+from app.services.priority_engine import calculate_system_priority
+
 router = APIRouter(prefix="/api/ingest", tags=["Data Ingestion & Real-Time Stream"], dependencies=[Depends(get_current_user)])
 
 SEVERITY_WEIGHT_MAP = {"Low": 1, "Medium": 2, "High": 3, "Critical": 4}
-
-
-def _calc_priority(severity: str, overdue_days: int) -> tuple[int, int]:
-    weight = SEVERITY_WEIGHT_MAP.get(severity, 2)
-    score = int(min(100, round(weight * 20 + overdue_days * 1.5)))
-    return weight, score
 
 
 @router.post("/stream", response_model=COAStreamResponse, status_code=status.HTTP_201_CREATED)
@@ -54,7 +50,17 @@ def ingest_coa_stream(
     for rec in body.records:
         task_id = f"TSK-COA-{uuid.uuid4().hex[:6].upper()}"
         severity = rec.severity or "High"
-        weight, prio = _calc_priority(severity, rec.overdue_days or 0)
+        weight = SEVERITY_WEIGHT_MAP.get(severity, 3)
+
+        prio_res = calculate_system_priority(
+            maintenance_type="TRACK",
+            defect_severity=severity,
+            traffic_impact_status=rec.traffic_impact_status or "Zero Delay",
+            overdue_days=rec.overdue_days or 0,
+            corridor=rec.corridor or "NDLS-GZB"
+        )
+        prio = prio_res["priorityScore"]
+
 
         # Parse duration
         duration_h = 2.5
@@ -97,6 +103,12 @@ def ingest_coa_stream(
             severity_weight=weight,
             overdue_days=rec.overdue_days or 0,
             priority_score=prio,
+            priority_band=prio_res["priorityBand"],
+            priority_breakdown=prio_res["breakdown"],
+            priority_rationale=prio_res["rationale"],
+            priority_reasons=prio_res["reasons"],
+            priority_calculated_at=datetime.utcnow(),
+            priority_engine_version=prio_res.get("engineVersion", "3.0"),
             traffic_impact_status=rec.traffic_impact_status or "Zero Delay / Regulated",
             requires_power_block=bool(rec.requires_power_block),
             requires_traffic_block=bool(rec.requires_traffic_block),

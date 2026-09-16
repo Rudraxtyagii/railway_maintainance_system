@@ -12,15 +12,17 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_roles
 from app.database import get_db
-from app.db_models import TaskDB, ScheduleDB, BundleDB, HITLReviewDB, AuditLogDB, NotificationDB
+from app.db_models import TaskDB, ScheduleDB, BundleDB, HITLReviewDB, AuditLogDB, NotificationDB, ConflictDB
 from app.models import (
     HITLReviewActionRequest,
     HITLOverrideRequest,
     HITLReviewResponse
 )
 from app.realtime import broadcast_event
+from app.services.priority_engine import calculate_system_priority
 
 router = APIRouter(prefix="/api/hitl", tags=["Human-in-the-Loop (HITL) Governance"], dependencies=[Depends(get_current_user)])
+
 
 
 def _generate_digital_signature(controller_id: str, action: str, entity_id: str) -> str:
@@ -77,6 +79,23 @@ def submit_hitl_review_decision(
         }
 
         if action_upper == "APPROVE":
+            # Strict Safety Enforcement: Block approval if open conflicts exist
+            open_conflicts = db.query(ConflictDB).filter(ConflictDB.status.in_(["Open", "OPEN"])).all()
+            task_conflicts = [
+                c for c in open_conflicts
+                if task.id in (c.task_ids or []) or (task.conflict_ids and c.id in task.conflict_ids)
+            ]
+            if task_conflicts:
+                c_descs = "; ".join(c.description for c in task_conflicts)
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"⚠ HARD CONFLICT DETECTED: Cannot approve request '{task.id}' because it has "
+                        f"{len(task_conflicts)} active unresolved conflict(s): {c_descs}. "
+                        f"You must modify the window to resolve the overlap before approval, or use Emergency Priority Override."
+                    )
+                )
+
             task.hitl_status = "CONTROLLER_APPROVED"
             task.status = "Approved"
             task.controller_remarks = body.remarks
@@ -232,7 +251,23 @@ def emergency_priority_override(
     controller_id = current_user.get("id", "USR-01")
     controller_name = current_user.get("name", "Senior DOM (Planning)")
 
-    task.priority_score = 100
+    prio_res = calculate_system_priority(
+        maintenance_type=task.maintenance_type or "TRACK",
+        subtype=task.maintenance_subtype,
+        defect_severity="Critical",
+        traffic_impact_status="Line Closed",
+        asset_condition="IMMINENT_FAILURE",
+        overdue_days=task.overdue_days or 0,
+        is_emergency=True,
+        corridor=task.corridor
+    )
+    task.priority_score = prio_res["priorityScore"]
+    task.priority_band = prio_res["priorityBand"]
+    task.priority_breakdown = prio_res["breakdown"]
+    task.priority_rationale = prio_res["rationale"]
+    task.priority_reasons = prio_res["reasons"]
+    task.priority_calculated_at = datetime.utcnow()
+    task.priority_engine_version = prio_res.get("engineVersion", "3.0")
     task.severity = "Critical"
     task.severity_weight = 4
     task.hitl_status = "EMERGENCY_OVERRIDE_APPROVED"

@@ -83,9 +83,15 @@ class Task(BaseModel):
     blockPurpose: Optional[str] = "Track & Overhead Maintenance"
     description: str
     severity: str
-    severityWeight: int
-    overdueDays: int
-    priorityScore: int
+    severityWeight: Optional[int] = None
+    overdueDays: Optional[int] = 0
+    priorityScore: Optional[int] = None
+    priorityBand: Optional[str] = None
+    priorityBreakdown: Optional[Dict[str, Any]] = None
+    priorityRationale: Optional[str] = None
+    priorityReasons: Optional[List[str]] = None
+    priorityCalculatedAt: Optional[str] = None
+    priorityEngineVersion: Optional[str] = None
     status: str = "Pending"
     nominatedDate: Optional[str] = None
     requestedDate: str
@@ -112,11 +118,18 @@ class Task(BaseModel):
     createdBy: Optional[str] = "system"
     createdByUserId: Optional[str] = None
     createdByName: Optional[str] = None
+    maintenanceType: Optional[str] = "TRACK"
+    maintenanceSubtype: Optional[str] = None
+    assetCondition: Optional[str] = "PREVENTIVE"
+    hasConflicts: Optional[bool] = False
+    conflictIds: Optional[List[str]] = None
     createdAt: Optional[str] = None
     updatedAt: Optional[str] = None
 
 
 class TaskCreate(BaseModel):
+    model_config = {"extra": "ignore"}
+
     department: Optional[str] = None
     description: str
     location: str
@@ -142,6 +155,10 @@ class TaskCreate(BaseModel):
     speedRestrictionKmph: Optional[int] = 30
     trafficImpactStatus: Optional[str] = "Zero Delay / Regulated"
     notes: Optional[str] = None
+    maintenanceType: Optional[str] = "TRACK"
+    maintenanceSubtype: Optional[str] = None
+    assetCondition: Optional[str] = "PREVENTIVE"
+    isEmergency: Optional[bool] = False
 
 
 # ---------------------------------------------------------------------------
@@ -314,6 +331,7 @@ class Conflict(BaseModel):
 
 class ConflictResolveRequest(BaseModel):
     resolution: str
+    status: Optional[str] = "RESOLVED_BY_CONTROLLER"
 
 
 class Bundle(BaseModel):

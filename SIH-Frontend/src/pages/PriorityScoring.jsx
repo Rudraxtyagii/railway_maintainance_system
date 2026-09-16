@@ -77,21 +77,32 @@ export const PriorityScoring = () => {
       render: (val) => `${val} days`
     },
     {
-      header: 'Severity Wt',
-      key: 'severityWeight',
+      header: 'Overdue Days',
+      key: 'overdueDays',
       sortable: true,
-      className: 'text-center font-mono font-bold text-slate-700',
-      render: (val) => `× ${val}.0`
+      className: 'text-center font-mono font-semibold',
+      render: (val) => `${val || 0} days`
     },
     {
-      header: 'Priority Score',
+      header: 'Priority Band',
+      key: 'priorityBand',
+      sortable: true,
+      className: 'text-center font-mono font-bold text-slate-700',
+      render: (val, row) => {
+        const band = val || (row.priorityScore >= 80 ? 'P1_CRITICAL' : row.priorityScore >= 60 ? 'P2_HIGH' : row.priorityScore >= 40 ? 'P3_MEDIUM' : 'P4_LOW');
+        const color = band.includes('P1') ? 'bg-rose-100 text-rose-800 border-rose-200' : band.includes('P2') ? 'bg-amber-100 text-amber-800 border-amber-200' : band.includes('P3') ? 'bg-blue-100 text-blue-800 border-blue-200' : 'bg-slate-100 text-slate-700 border-slate-200';
+        return <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${color}`}>{band}</span>;
+      }
+    },
+    {
+      header: 'System Priority',
       key: 'priorityScore',
       sortable: true,
-      className: 'w-28 text-center',
+      className: 'w-32 text-center',
       render: (val) => (
         <div className="flex items-center justify-center gap-1.5">
-          <div className="w-10 h-6 rounded bg-slate-900 text-white flex items-center justify-center font-mono font-bold text-xs shadow-sm">
-            {val}
+          <div className="px-2.5 py-1 rounded bg-slate-900 text-white flex items-center justify-center font-mono font-bold text-xs shadow-sm">
+            {val}/100
           </div>
         </div>
       )
@@ -108,8 +119,8 @@ export const PriorityScoring = () => {
     <div className="space-y-6">
       <PageHeader
         title="Priority Scoring & Ranking Engine"
-        subtitle="Objective ranking of maintenance demands calculated dynamically: Priority Score = Overdue Days × Severity Weight, augmented by corridor track classification and passenger impact factors."
-        badge="Formula: Overdue Days × Severity Weight"
+        subtitle="Authoritative CSP maintenance urgency ordering calculated deterministically from operational facts: Subtype Base Criticality (10–40), Defect Severity (5–30), Traffic Impact (0–20), Asset Condition (2–15), Overdue Backlog (0–20), and HDN Corridor Density (0–5), with an Emergency Floor of 95."
+        badge="Authoritative Engine v3.0 (Deterministic)"
       />
 
       {/* Top 3 Visual Podium Cards */}
@@ -121,6 +132,8 @@ export const PriorityScoring = () => {
             { border: 'border-blue-400 bg-blue-50/40', badge: 'bg-blue-600', text: 'text-blue-700' }
           ][idx];
 
+          const band = task.priorityBand || (task.priorityScore >= 80 ? 'P1_CRITICAL' : task.priorityScore >= 60 ? 'P2_HIGH' : 'P3_MEDIUM');
+
           return (
             <div
               key={task.id}
@@ -128,13 +141,18 @@ export const PriorityScoring = () => {
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className={`px-2.5 py-0.5 rounded text-white font-mono font-extrabold text-xs ${colors.badge}`}>
-                    RANK #{task.rank}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2.5 py-0.5 rounded text-white font-mono font-extrabold text-xs ${colors.badge}`}>
+                      RANK #{task.rank}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                      {band}
+                    </span>
+                  </div>
                   <div className="text-right">
                     <span className="text-[10px] uppercase font-bold text-slate-400">Score</span>
                     <div className="text-xl font-extrabold font-mono text-slate-900 leading-none">
-                      {task.priorityScore}
+                      {task.priorityScore}<span className="text-xs font-normal text-slate-400">/100</span>
                     </div>
                   </div>
                 </div>
@@ -152,8 +170,8 @@ export const PriorityScoring = () => {
                   <span className="font-semibold text-slate-800">{task.department}</span>
                 </div>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500">Overdue Factor:</span>
-                  <span className="font-mono font-bold text-slate-800">{task.overdueDays} days ({task.severity} weight {task.severityWeight})</span>
+                  <span className="text-slate-500">Corridor / Severity:</span>
+                  <span className="font-mono font-bold text-slate-800">{task.corridor} • {task.severity}</span>
                 </div>
               </div>
             </div>
@@ -169,15 +187,15 @@ export const PriorityScoring = () => {
           </div>
           <div>
             <div className="font-bold text-ir-saffron uppercase tracking-wider text-[11px]">
-              Scientific Prioritization Algorithm
+              Authoritative System Priority Engine (v3.0)
             </div>
             <div className="text-slate-300 text-xs mt-0.5">
-              Severity Weights: Critical = 4.0, High = 3.0, Medium = 2.0, Low = 1.0. Tasks with score &gt; 80 automatically enter shadow bundling candidates.
+              Strictly derived by CSP Priority Engine from operational characteristics. Requester manual override is prohibited.
             </div>
           </div>
         </div>
         <div className="px-3 py-1.5 rounded bg-rail-950 border border-rail-800 font-mono text-amber-300 font-bold text-xs shrink-0">
-          Score = (Weight × 20) + (Overdue × 1.5)
+          Deterministic 0–100 Order
         </div>
       </div>
 

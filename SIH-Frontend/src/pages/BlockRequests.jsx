@@ -13,6 +13,10 @@ import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { CORRIDORS, DEPARTMENTS } from '../data/mockData';
 
+import { MaintenanceTypeModal } from '../components/common/MaintenanceTypeModal';
+import { formatDateDisplay, getTodayDateString } from '../utils/dateTime';
+import { priorityService } from '../services/priorityService';
+
 export const BlockRequests = () => {
   const { isPlannerAdmin, userDepartment, user } = useAuth();
   const { addToast } = useToast();
@@ -29,29 +33,42 @@ export const BlockRequests = () => {
 
   // Modals
   const [selectedTask, setSelectedTask] = useState(null);
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isTaxonomyOpen, setIsTaxonomyOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState(null);
   const [taskToDelete, setTaskToDelete] = useState(null);
 
-  // Form State
+  // Location Hierarchy State
+  const [hierarchy, setHierarchy] = useState({});
+
+  // Form State (Operational Facts Only - No Priority Selector)
   const initialForm = {
     department: DEPARTMENTS.ENGINEERING,
-    defectType: 'Track Geometry / Ballast Deficiency',
-    description: '',
-    location: '',
+    maintenanceType: 'TRACK',
+    maintenanceSubtype: 'BCM_DEEP_SCREENING',
+    defectType: 'Ballast Cleaning Machine (BCM) Deep Screening',
+    description: 'Track geometry restoration and ballast deep screening.',
+    zone: 'NR',
+    division: 'Delhi',
     corridor: 'NDLS-GZB',
+    section: 'NDLS-GZB',
+    station: 'NDLS',
+    trackAsset: 'UP Main Line',
+    location: 'NR/Delhi/NDLS-GZB - NDLS-GZB (NDLS) [UP Main Line]',
+    assetCondition: 'CRITICAL',
     severity: 'High',
-    durationHours: 2.5,
-    preferredDate: '2026-09-12',
-    preferredWindow: '01:30 - 04:00',
+    trafficImpactStatus: 'Line Closed',
+    durationHours: 4.0,
+    preferredDate: getTodayDateString(),
+    preferredWindow: '01:30 - 04:30',
     overdueDays: 7,
     requiresTrafficBlock: true,
     requiresPowerBlock: false,
-    speedRestrictionKmph: 30,
+    speedRestrictionKmph: 20,
     notes: ''
   };
   const [formData, setFormData] = useState(initialForm);
+
 
   const loadData = async () => {
     try {
@@ -94,6 +111,21 @@ export const BlockRequests = () => {
     };
   }, [departmentFilter, corridorFilter, severityFilter, statusFilter]);
 
+  // Load authoritative location hierarchy
+  useEffect(() => {
+    const fetchHierarchy = async () => {
+      try {
+        const data = await corridorService.getLocationHierarchy();
+        if (data && Object.keys(data).length > 0) {
+          setHierarchy(data);
+        }
+      } catch (err) {
+        console.error('Failed to load hierarchy:', err);
+      }
+    };
+    fetchHierarchy();
+  }, []);
+
   const [highlightTaskId, setHighlightTaskId] = useState(null);
 
   const handleCreateSubmit = async (e) => {
@@ -104,14 +136,42 @@ export const BlockRequests = () => {
     }
 
     try {
-      const created = await taskService.createTask(formData);
+      // Send purely operational facts to the backend - Priority is strictly derived by the system
+      const payload = {
+        department: formData.department,
+        maintenanceType: formData.maintenanceType,
+        maintenanceSubtype: formData.maintenanceSubtype,
+        defectType: formData.defectType,
+        description: formData.description,
+        location: formData.location,
+        corridor: formData.corridor,
+        divisionId: formData.division || 'DLI',
+        sectionName: formData.section || formData.corridor,
+        lineType: formData.trackAsset || 'UP Main Line',
+        stationFrom: formData.station || 'NDLS',
+        stationTo: formData.corridor ? formData.corridor.split('-')[1] || 'GZB' : 'GZB',
+        severity: formData.severity || 'High',
+        assetCondition: formData.assetCondition || 'PREVENTIVE',
+        durationHours: formData.durationHours,
+        preferredDate: formData.preferredDate,
+        requestedDate: formData.preferredDate,
+        preferredWindow: formData.preferredWindow,
+        overdueDays: formData.overdueDays || 0,
+        requiresTrafficBlock: formData.requiresTrafficBlock,
+        requiresPowerBlock: formData.requiresPowerBlock,
+        speedRestrictionKmph: formData.speedRestrictionKmph,
+        trafficImpactStatus: formData.trafficImpactStatus || (formData.requiresTrafficBlock ? 'Line Closed' : 'Zero Delay'),
+        notes: formData.notes
+      };
+
+      const created = await taskService.createTask(payload);
       addToast({
-        title: 'Block Request Submitted & Live in Register',
-        message: `Registered as ${created.id} with Priority Score ${created.priorityScore}.`,
+        title: 'Block Request Submitted',
+        message: 'Request submitted successfully. Status: Pending Review.',
         type: 'success'
       });
-      setIsCreateOpen(false);
       setFormData(initialForm);
+
 
       // Auto-reset filters so new task is 100% visible
       setDepartmentFilter('ALL');
@@ -205,17 +265,53 @@ export const BlockRequests = () => {
       )
     },
     {
-      header: 'Severity',
+      header: 'Defect Severity',
       key: 'severity',
       sortable: true,
-      render: (val, row) => <PriorityBadge severity={val || 'High'} score={row.priorityScore || 70} />
+      render: (val) => (
+        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-semibold ${
+          (val || '').toLowerCase() === 'critical' ? 'bg-rose-100 text-rose-800 border border-rose-300' :
+          (val || '').toLowerCase() === 'high' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
+          (val || '').toLowerCase() === 'medium' ? 'bg-blue-100 text-blue-800 border border-blue-300' :
+          'bg-slate-100 text-slate-700 border border-slate-300'
+        }`}>
+          {val || 'Medium'}
+        </span>
+      )
     },
+    ...(isPlannerAdmin ? [{
+      header: 'System Priority',
+      key: 'priorityScore',
+      sortable: true,
+      className: 'text-center',
+      render: (val, row) => (
+        <div className="flex items-center justify-center gap-1.5">
+          <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-900 text-white shadow-xs">
+            {val !== undefined && val !== null ? `${val}/100` : 'N/A'}
+          </span>
+          <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+            row.priorityBand === 'CRITICAL' ? 'bg-rose-600 text-white' :
+            row.priorityBand === 'HIGH' ? 'bg-amber-600 text-white' :
+            row.priorityBand === 'MEDIUM' ? 'bg-blue-600 text-white' : 'bg-slate-600 text-white'
+          }`}>
+            {row.priorityBand || (val >= 85 ? 'CRITICAL' : val >= 70 ? 'HIGH' : val >= 45 ? 'MEDIUM' : 'LOW')}
+          </span>
+        </div>
+      )
+    }] : []),
     {
       header: 'Requested Window',
       key: 'preferredWindow',
       render: (_, row) => (
         <div>
-          <div className="font-medium text-slate-700">{row.requestedDate || row.preferredDate || '2026-09-08'}</div>
+          <div className="font-medium text-slate-700 flex items-center gap-1.5">
+            <span>{formatDateDisplay(row.requestedDate || row.preferredDate)}</span>
+            {row.hasConflicts && (
+              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                ⚠ CONFLICT
+              </span>
+            )}
+          </div>
           <div className="text-[11px] text-slate-500">{row.preferredWindow || '01:30 - 04:30'} ({row.durationHours || 2.5}h)</div>
         </div>
       )
@@ -434,14 +530,86 @@ export const BlockRequests = () => {
           </div>
 
           <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Maintenance Taxonomy Selector Banner */}
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-rail-800" />
+                <div>
+                  <div className="font-bold text-slate-800">
+                    {formData.defectType || 'Track Maintenance'}
+                  </div>
+                  <div className="text-[11px] text-slate-500 font-mono">
+                    Taxonomy Subtype: {formData.maintenanceSubtype} ({formData.maintenanceType})
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTaxonomyOpen(true)}
+                className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-rail-900 rounded-md font-semibold text-xs shadow-xs transition-all flex items-center gap-1.5"
+              >
+                <span>Browse Railway Taxonomy</span>
+                <ArrowRight className="w-3 h-3 text-rail-700" />
+              </button>
+            </div>
+
+            {/* Dependent Location Hierarchy */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Railway Zone
+                </label>
+                <select
+                  value={formData.zone || 'NR'}
+                  onChange={(e) => {
+                    const zone = e.target.value;
+                    const div = zone === 'NR' ? 'Delhi' : zone === 'NCR' ? 'Prayagraj' : zone === 'WR' ? 'Mumbai Central' : 'Kharagpur';
+                    const corr = zone === 'NR' ? 'NDLS-GZB' : zone === 'NCR' ? 'DDU-PRYJ' : zone === 'WR' ? 'BCT-ST' : 'HWH-KGP';
+                    setFormData({
+                      ...formData,
+                      zone,
+                      division: div,
+                      corridor: corr,
+                      section: corr,
+                      location: `${zone}/${div}/${corr} - Km 12/4-14/8 (${formData.trackAsset || 'UP Main Line'})`
+                    });
+                  }}
+                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
+                >
+                  <option value="NR">NR - Northern Railway</option>
+                  <option value="NCR">NCR - North Central Railway</option>
+                  <option value="WR">WR - Western Railway</option>
+                  <option value="SER">SER - South Eastern Railway</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Division
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={formData.division || 'Delhi'}
+                  className="w-full p-2 bg-slate-100 border border-slate-200 rounded-md text-slate-600 font-medium"
+                />
+              </div>
+
               <div>
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
                   Corridor Section *
                 </label>
                 <select
                   value={formData.corridor}
-                  onChange={(e) => setFormData({ ...formData, corridor: e.target.value })}
+                  onChange={(e) => {
+                    const corr = e.target.value;
+                    setFormData({
+                      ...formData,
+                      corridor: corr,
+                      section: corr,
+                      location: `${formData.zone || 'NR'}/${formData.division || 'Delhi'}/${corr} - Km 12/4-14/8 (${formData.trackAsset || 'UP Main Line'})`
+                    });
+                  }}
                   className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
                 >
                   {CORRIDORS.map(c => (
@@ -452,31 +620,41 @@ export const BlockRequests = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Defect / Maintenance Type *
+                  Track / Asset Line *
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.defectType}
-                  onChange={(e) => setFormData({ ...formData, defectType: e.target.value })}
-                  placeholder="e.g. Turnout Renewal / OHE Dropper Inspection"
+                <select
+                  value={formData.trackAsset || 'UP Main Line'}
+                  onChange={(e) => {
+                    const track = e.target.value;
+                    setFormData({
+                      ...formData,
+                      trackAsset: track,
+                      location: `${formData.zone || 'NR'}/${formData.division || 'Delhi'}/${formData.corridor} - ${track}`
+                    });
+                  }}
                   className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                />
+                >
+                  <option value="UP Main Line">UP Main Line</option>
+                  <option value="DN Main Line">DN Main Line</option>
+                  <option value="Line 3 Loop">Line 3 Loop</option>
+                  <option value="Yard Siding">Yard Siding</option>
+                  <option value="OHE Cantilever Cant-14">OHE Cantilever Cant-14</option>
+                  <option value="Point Machine 112A">Point Machine 112A</option>
+                </select>
               </div>
+            </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Location (Km / Track / Station) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  placeholder="e.g. Km 22/4 - 24/0 UP Main"
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                />
-              </div>
+            <div>
+              <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                Resolved Physical Location String (Authoritative SSOT) *
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.location}
+                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono text-xs"
+              />
             </div>
 
             <div>
@@ -514,7 +692,7 @@ export const BlockRequests = () => {
                   type="text"
                   value={formData.preferredWindow}
                   onChange={(e) => setFormData({ ...formData, preferredWindow: e.target.value })}
-                  placeholder="01:30 - 04:00"
+                  placeholder="01:30 - 04:30"
                   className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono"
                 />
               </div>
@@ -536,20 +714,69 @@ export const BlockRequests = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Severity Priority
+                  Asset Condition *
                 </label>
                 <select
-                  value={formData.severity}
-                  onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
+                  value={formData.assetCondition}
+                  onChange={(e) => setFormData({ ...formData, assetCondition: e.target.value })}
                   className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
                 >
-                  <option value="Critical">Critical (P1)</option>
-                  <option value="High">High (P2)</option>
-                  <option value="Medium">Medium (P3)</option>
-                  <option value="Low">Low (P4)</option>
+                  <option value="CRITICAL">Critical (Imminent Equipment / Rail Failure)</option>
+                  <option value="POOR">Poor / Degraded (Below Tolerance)</option>
+                  <option value="FAIR">Fair (Scheduled Preventive)</option>
+                  <option value="GOOD">Good (Routine Inspection)</option>
                 </select>
               </div>
             </div>
+
+            {/* Factual Operational Inputs for System Priority Engine Calculation */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
+              <div>
+                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Defect Safety Severity *
+                </label>
+                <select
+                  value={formData.severity || 'High'}
+                  onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
+                  className="w-full p-2 bg-white border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
+                >
+                  <option value="Critical">Critical (Immediate Safety Hazard)</option>
+                  <option value="High">High (Urgent Maintenance Backlog)</option>
+                  <option value="Medium">Medium (Scheduled Safety Tolerance)</option>
+                  <option value="Low">Low (Preventive Routine)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Traffic Disruption Impact *
+                </label>
+                <select
+                  value={formData.trafficImpactStatus || 'Line Closed'}
+                  onChange={(e) => setFormData({ ...formData, trafficImpactStatus: e.target.value })}
+                  className="w-full p-2 bg-white border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
+                >
+                  <option value="Line Closed">Line Closed / Complete Block</option>
+                  <option value="Regulated">Regulated / Diverted Movement</option>
+                  <option value="Zero Delay">Zero Delay / Off-Peak Execution</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Maintenance Backlog (Overdue Days)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="90"
+                  value={formData.overdueDays || 0}
+                  onChange={(e) => setFormData({ ...formData, overdueDays: parseInt(e.target.value) || 0 })}
+                  className="w-full p-2 bg-white border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono"
+                />
+              </div>
+            </div>
+
 
             <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-slate-50 rounded-lg border border-slate-200">
               <div className="flex items-center gap-6">
@@ -690,11 +917,22 @@ export const BlockRequests = () => {
           footer={
             <div className="flex items-center justify-between w-full">
               <div className="text-xs text-slate-500">
-                Formula Score: <strong className="font-mono text-slate-900">{selectedTask.priorityScore}</strong> ({selectedTask.overdueDays}d overdue × wt {selectedTask.severityWeight})
+                {isPlannerAdmin && (selectedTask.priorityScore !== undefined && selectedTask.priorityScore !== null) ? (
+                  <span>
+                    System Priority: <strong className="font-mono text-slate-900">{selectedTask.priorityScore}/100</strong>{' '}
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold ml-1">
+                      {selectedTask.priorityBand || 'BAND N/A'}
+                    </span>
+                  </span>
+                ) : (
+                  <span>
+                    Sanction Status: <strong className="font-mono text-slate-900">{selectedTask.status}</strong>
+                  </span>
+                )}
               </div>
               <button
                 onClick={() => setSelectedTask(null)}
-                className="px-4 py-1.5 bg-rail-900 text-white rounded text-xs font-semibold"
+                className="px-4 py-1.5 bg-rail-900 text-white rounded text-xs font-semibold hover:bg-rail-800 transition-colors"
               >
                 Close View
               </button>
@@ -702,18 +940,72 @@ export const BlockRequests = () => {
           }
         >
           <div className="space-y-4 text-xs">
+            {/* Admin-Only Priority Engine Card */}
+            {isPlannerAdmin && (selectedTask.priorityScore !== undefined && selectedTask.priorityScore !== null) && (
+              <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Shield className="w-4 h-4 text-amber-700" />
+                    <span className="font-bold text-amber-950 uppercase tracking-wider text-[11px]">
+                      System-Calculated Priority (Planner Admin Confidential)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-200 text-amber-900">
+                      Score: {selectedTask.priorityScore}/100
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-700 text-white">
+                      {selectedTask.priorityBand || 'BAND N/A'}
+                    </span>
+                  </div>
+                </div>
+
+                {selectedTask.priorityRationale && (
+                  <p className="text-[11px] text-amber-900/90 leading-relaxed font-mono bg-white/80 p-2 rounded border border-amber-200/60">
+                    {selectedTask.priorityRationale}
+                  </p>
+                )}
+
+                {selectedTask.priorityBreakdown && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
+                    <div className="bg-white/90 p-1.5 rounded border border-amber-100">
+                      <span className="text-slate-400 block">Subtype Base:</span>
+                      <strong className="text-slate-800 font-mono">+{selectedTask.priorityBreakdown.subtype_base || 0} pts</strong>
+                    </div>
+                    <div className="bg-white/90 p-1.5 rounded border border-amber-100">
+                      <span className="text-slate-400 block">Severity:</span>
+                      <strong className="text-slate-800 font-mono">+{selectedTask.priorityBreakdown.defect_severity || 0} pts</strong>
+                    </div>
+                    <div className="bg-white/90 p-1.5 rounded border border-amber-100">
+                      <span className="text-slate-400 block">Traffic Impact:</span>
+                      <strong className="text-slate-800 font-mono">+{selectedTask.priorityBreakdown.traffic_impact || 0} pts</strong>
+                    </div>
+                    <div className="bg-white/90 p-1.5 rounded border border-amber-100">
+                      <span className="text-slate-400 block">Asset Cond.:</span>
+                      <strong className="text-slate-800 font-mono">+{selectedTask.priorityBreakdown.asset_condition || 0} pts</strong>
+                    </div>
+                  </div>
+                )}
+                <div className="text-[10px] text-amber-700/80 flex items-center justify-between pt-1 border-t border-amber-200/50">
+                  <span>Engine: v3.0 Authoritative Deterministic CSP Urgency Order</span>
+                  <span>Calculated: {selectedTask.priorityCalculatedAt ? new Date(selectedTask.priorityCalculatedAt).toLocaleTimeString() : 'Dynamic'}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Factual Operational Details */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 bg-slate-50 rounded-lg border border-slate-200">
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Department</div>
                 <div className="mt-1"><DepartmentBadge department={selectedTask.department} /></div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400 uppercase font-semibold">Severity</div>
+                <div className="text-[10px] text-slate-400 uppercase font-semibold">Defect Severity</div>
                 <div className="mt-1"><PriorityBadge severity={selectedTask.severity} /></div>
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Requested Date</div>
-                <div className="font-semibold text-slate-800 mt-1">{selectedTask.requestedDate}</div>
+                <div className="font-semibold text-slate-800 mt-1">{selectedTask.requestedDate || selectedTask.preferredDate}</div>
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Duration Required</div>
@@ -722,9 +1014,16 @@ export const BlockRequests = () => {
             </div>
 
             <div>
-              <div className="text-[10px] text-slate-400 uppercase font-semibold mb-1">Defect Specification</div>
+              <div className="text-[10px] text-slate-400 uppercase font-semibold mb-1">Defect Specification / Maintenance Type</div>
               <div className="p-3 bg-slate-50 rounded border border-slate-200 font-medium text-slate-900">
-                {selectedTask.defectType}
+                {selectedTask.defectType} {selectedTask.maintenanceSubtype ? `(${selectedTask.maintenanceSubtype})` : ''}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] text-slate-400 uppercase font-semibold mb-1">Location & Section</div>
+              <div className="p-3 bg-slate-50 rounded border border-slate-200 font-medium text-slate-900">
+                {selectedTask.location || `${selectedTask.corridor} Corridor`}
               </div>
             </div>
 
@@ -750,208 +1049,6 @@ export const BlockRequests = () => {
               </div>
             </div>
           </div>
-        </Modal>
-      )}
-
-      {/* Create Request Modal */}
-      {isCreateOpen && (
-        <Modal
-          isOpen={isCreateOpen}
-          onClose={() => setIsCreateOpen(false)}
-          title="Create New Railway Maintenance Block Request"
-          subtitle="Direct departmental submission to unified block planning engine"
-          maxWidth="max-w-2xl"
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => setIsCreateOpen(false)}
-                className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-md border border-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateSubmit}
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-rail-900 hover:bg-rail-800 rounded-md shadow-sm"
-              >
-                Submit Request
-              </button>
-            </>
-          }
-        >
-          <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Department *
-                </label>
-                <select
-                  value={formData.department}
-                  onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  <option value={DEPARTMENTS.ENGINEERING}>Engineering (TMS)</option>
-                  <option value={DEPARTMENTS.TRACTION}>Traction Distribution (TDMS)</option>
-                  <option value={DEPARTMENTS.SIGNAL}>Signal & Telecom (SMMS)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Corridor *
-                </label>
-                <select
-                  value={formData.corridor}
-                  onChange={(e) => setFormData({ ...formData, corridor: e.target.value })}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  {CORRIDORS.map(c => (
-                    <option key={c.id} value={c.id}>{c.id} - {c.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Defect Type / Maintenance Category *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.defectType}
-                  onChange={(e) => setFormData({ ...formData, defectType: e.target.value })}
-                  placeholder="e.g. Turnout Switch Renewal / Cantilever Repair"
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Location (Km / Yard / Cabin) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  placeholder="e.g. Km 18/4 - 19/2, Sahibabad UP Line"
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Detailed Scope of Work & Machine Requirements *
-              </label>
-              <textarea
-                rows={2}
-                required
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Describe track tampers, OHE tower wagons, disconnections required, or specific safety prerequisites..."
-                className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Severity
-                </label>
-                <select
-                  value={formData.severity}
-                  onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  <option value="Critical">Critical (P1)</option>
-                  <option value="High">High (P2)</option>
-                  <option value="Medium">Medium (P3)</option>
-                  <option value="Low">Low (P4)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Duration (Hours)
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  max="6"
-                  value={formData.durationHours}
-                  onChange={(e) => setFormData({ ...formData, durationHours: parseFloat(e.target.value) })}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Overdue Days
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="60"
-                  value={formData.overdueDays}
-                  onChange={(e) => setFormData({ ...formData, overdueDays: parseInt(e.target.value) })}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Preferred Date
-                </label>
-                <input
-                  type="date"
-                  value={formData.preferredDate}
-                  onChange={(e) => setFormData({ ...formData, preferredDate: e.target.value })}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Preferred Time Window
-                </label>
-                <input
-                  type="text"
-                  value={formData.preferredWindow}
-                  onChange={(e) => setFormData({ ...formData, preferredWindow: e.target.value })}
-                  placeholder="e.g. 01:30 - 04:30"
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-6 p-3 bg-slate-50 rounded-md border border-slate-200">
-              <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={formData.requiresTrafficBlock}
-                  onChange={(e) => setFormData({ ...formData, requiresTrafficBlock: e.target.checked })}
-                  className="rounded border-slate-300 text-rail-800 focus:ring-rail-700"
-                />
-                <span>Traffic Block</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={formData.requiresPowerBlock}
-                  onChange={(e) => setFormData({ ...formData, requiresPowerBlock: e.target.checked })}
-                  className="rounded border-slate-300 text-rail-800 focus:ring-rail-700"
-                />
-                <span>25kV Power Block</span>
-              </label>
-            </div>
-          </form>
         </Modal>
       )}
 
@@ -1032,15 +1129,23 @@ export const BlockRequests = () => {
         </Modal>
       )}
 
-      {/* Delete Confirmation Dialog */}
-      <ConfirmDialog
-        isOpen={Boolean(taskToDelete)}
-        onClose={() => setTaskToDelete(null)}
-        onConfirm={handleDeleteConfirm}
-        title="Delete Block Request"
-        message={`Are you sure you want to delete maintenance request ${taskToDelete?.id}? This action will permanently remove it from the optimization pool.`}
-        confirmText="Delete Request"
-        danger
+      {/* Structured Taxonomy Modal */}
+      <MaintenanceTypeModal
+        isOpen={isTaxonomyOpen}
+        onClose={() => setIsTaxonomyOpen(false)}
+        currentSubtype={formData.maintenanceSubtype}
+        onSelect={(selected) => {
+          setFormData({
+            ...formData,
+            maintenanceType: selected.category,
+            maintenanceSubtype: selected.subtype,
+            defectType: selected.name,
+            durationHours: selected.durationHours,
+            speedRestrictionKmph: selected.speedRestrictionKmph,
+            requiresTrafficBlock: selected.requiresTrafficBlock,
+            requiresPowerBlock: selected.requiresPowerBlock
+          });
+        }}
       />
     </div>
   );

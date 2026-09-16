@@ -192,10 +192,34 @@ class RealtimeService {
         window.dispatchEvent(new CustomEvent('railblock:task_deleted', { detail: payload.data }));
         window.dispatchEvent(new CustomEvent('railblock:metrics_updated', { detail: payload.data }));
         break;
+      case 'SCHEDULE_PROPOSED':
+        window.dispatchEvent(new CustomEvent('railblock:schedule_proposed', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:metrics_updated', { detail: payload.data }));
+        break;
+      case 'CONFLICT_DETECTED':
+        window.dispatchEvent(new CustomEvent('railblock:conflict_detected', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:metrics_updated', { detail: payload.data }));
+        break;
+      case 'HITL_REVIEW_REQUIRED':
+        window.dispatchEvent(new CustomEvent('railblock:hitl_review_required', { detail: payload.data }));
+        break;
+      case 'CONTROLLER_APPROVED':
       case 'HITL_APPROVED':
+        window.dispatchEvent(new CustomEvent('railblock:controller_approved', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:hitl_decision', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:task_updated', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:metrics_updated', { detail: payload.data }));
+        break;
+      case 'CONTROLLER_MODIFIED':
       case 'HITL_MODIFIED':
+        window.dispatchEvent(new CustomEvent('railblock:controller_modified', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:hitl_decision', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:task_updated', { detail: payload.data }));
+        window.dispatchEvent(new CustomEvent('railblock:metrics_updated', { detail: payload.data }));
+        break;
+      case 'CONTROLLER_DENIED':
       case 'HITL_DENIED':
-      case 'HITL_DECISION_ENTERED':
+        window.dispatchEvent(new CustomEvent('railblock:controller_denied', { detail: payload.data }));
         window.dispatchEvent(new CustomEvent('railblock:hitl_decision', { detail: payload.data }));
         window.dispatchEvent(new CustomEvent('railblock:task_updated', { detail: payload.data }));
         window.dispatchEvent(new CustomEvent('railblock:metrics_updated', { detail: payload.data }));

@@ -2,28 +2,55 @@ import { apiClient, USE_MOCK } from './apiClient';
 import { taskService } from './taskService';
 
 export const priorityService = {
+  /**
+   * Fetches deterministic priority scores and rankings.
+   * Strictly authorized only for PLANNER_ADMIN users.
+   */
   async getPriorityScores() {
     if (!USE_MOCK) {
       const res = await apiClient.get('/priority/ranking');
-      if (res) return res;
+      if (res) {
+        return res.map((task, idx) => ({
+          ...task,
+          rank: idx + 1
+        }));
+      }
     }
 
     const tasks = await taskService.getTasks();
-    // Sort descending by priority score
     const sorted = [...tasks].sort((a, b) => (b.priorityScore || 0) - (a.priorityScore || 0));
 
-    // Assign dynamic rank #1, #2, #3...
     return sorted.map((task, idx) => ({
       ...task,
-      rank: idx + 1,
-      formulaExplanation: `Overdue (${task.overdueDays}d) × Severity Weight (${task.severityWeight}) + Base Urgency Factor = ${task.priorityScore}`
+      rank: idx + 1
     }));
   },
 
-  calculateScore(overdueDays, severityWeight) {
-    const overdue = Math.max(1, Number(overdueDays) || 1);
-    const weight = Math.max(1, Number(severityWeight) || 1);
-    // Normalized out of 100 for clear visualization
-    return Math.min(100, Math.round((weight * 20) + (overdue * 1.5)));
+  /**
+   * Calls the authoritative backend priority engine.
+   * Strictly authorized only for PLANNER_ADMIN governance inspection.
+   */
+  async calculateSystemPriority(params) {
+    if (!USE_MOCK) {
+      const res = await apiClient.post('/priority/calculate', params);
+      if (res) return res;
+    }
+    return {
+      priorityScore: 80,
+      priorityLevel: 'High',
+      priorityBand: 'HIGH',
+      breakdown: {
+        maintenanceCriticality: 35,
+        defectSeverity: 20,
+        trafficImpact: 10,
+        assetCondition: 8,
+        overdue: 2,
+        corridorDensity: 5,
+        emergency: 0,
+        total: 80
+      },
+      rationale: 'Priority was calculated automatically from the maintenance work type, safety severity, traffic impact, asset condition, maintenance backlog and corridor criticality.',
+      reasons: ['Track geometry restoration priority', 'HDN-1 high-density corridor weight']
+    };
   }
 };

@@ -27,6 +27,26 @@ import { scheduleService } from '../services/scheduleService';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { CORRIDORS } from '../data/mockData';
+import { formatDateDisplay } from '../utils/dateTime';
+
+const parseTimeToMinutes = (timeStr) => {
+  if (!timeStr) return 0;
+  const parts = String(timeStr).split(':').map(Number);
+  return (parts[0] || 0) * 60 + (parts[1] || 0);
+};
+
+const checkBlockConflict = (blk, allBlocks) => {
+  const startA = parseTimeToMinutes(blk.startTime || blk.start_time);
+  const endA = parseTimeToMinutes(blk.endTime || blk.end_time);
+  return allBlocks.some(other => {
+    if (other.id === blk.id) return false;
+    if ((other.corridor || '').toUpperCase() !== (blk.corridor || '').toUpperCase()) return false;
+    if (other.date !== blk.date) return false;
+    const startB = parseTimeToMinutes(other.startTime || other.start_time);
+    const endB = parseTimeToMinutes(other.endTime || other.end_time);
+    return startA < endB && startB < endA;
+  });
+};
 
 export const BlockSchedule = () => {
   const navigate = useNavigate();
@@ -35,7 +55,7 @@ export const BlockSchedule = () => {
 
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState('Timeline'); // 'Day' | 'Week' | 'Month' | 'Timeline'
+  const [viewMode, setViewMode] = useState('Timeline'); // 'Timeline' | 'Cards'
   const [corridorFilter, setCorridorFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -204,6 +224,7 @@ export const BlockSchedule = () => {
               className="p-1.5 bg-slate-50 border border-slate-300 rounded font-medium focus:ring-1 focus:ring-rail-700"
             >
               <option value="ALL">All Statuses</option>
+              <option value="Proposed">Proposed / Under Review</option>
               <option value="Draft">Draft</option>
               <option value="Pending Approval">Pending Approval</option>
               <option value="Approved">Approved</option>
@@ -221,13 +242,41 @@ export const BlockSchedule = () => {
 
       {/* Main Schedule Presentation */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-card p-6">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
-          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider font-mono">
-            Maintenance Blocks Schedule Matrix ({viewMode} View)
-          </h2>
-          <span className="text-xs text-slate-500">
-            Click any block card to open approval and dispatch drawer
-          </span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-200 mb-6 gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider font-mono flex items-center gap-2">
+              <CalendarIcon className="w-4 h-4 text-rail-800" />
+              <span>Corridor Maintenance Schedule ({viewMode === 'Timeline' ? '24-Hour Gantt Timeline' : 'Card Matrix'})</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Click any block bar to review permit details, safety isolation, and controller approval
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('Timeline')}
+              className={`px-3 py-1 rounded text-xs font-semibold transition-all ${
+                viewMode === 'Timeline'
+                  ? 'bg-rail-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              24h Gantt Timeline
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('Cards')}
+              className={`px-3 py-1 rounded text-xs font-semibold transition-all ${
+                viewMode === 'Cards'
+                  ? 'bg-rail-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Card Matrix
+            </button>
+          </div>
         </div>
 
         {schedules.length === 0 ? (
@@ -268,7 +317,113 @@ export const BlockSchedule = () => {
               </p>
             )}
           </div>
+        ) : viewMode === 'Timeline' ? (
+          /* 24-HOUR INTERACTIVE GANTT TIMELINE SWIMLANES */
+          <div className="space-y-6 overflow-x-auto pb-4">
+            {/* 24-Hour Time Scale Header */}
+            <div className="min-w-[800px] bg-slate-900 text-white rounded-lg p-3 shadow-sm">
+              <div className="grid grid-cols-12 text-[11px] font-mono font-bold text-slate-300 text-center border-b border-slate-700 pb-2">
+                <span>00:00</span>
+                <span>02:00</span>
+                <span>04:00</span>
+                <span>06:00</span>
+                <span>08:00</span>
+                <span>10:00</span>
+                <span>12:00</span>
+                <span>14:00</span>
+                <span>16:00</span>
+                <span>18:00</span>
+                <span>20:00</span>
+                <span>22:00</span>
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1.5 px-1">
+                <span>🌙 Night Maintenance Non-Suburban Corridor Windows (01:30 - 04:30)</span>
+                <span>☀️ Daylight High-Speed Traffic Paths</span>
+              </div>
+            </div>
+
+            {/* Corridor Swimlanes */}
+            {Array.from(new Set(schedules.map(s => s.corridor || 'NDLS-GZB'))).map(corridorKey => {
+              const corridorBlocks = schedules.filter(s => (s.corridor || 'NDLS-GZB') === corridorKey);
+              const sampleBlock = corridorBlocks[0] || {};
+              return (
+                <div key={corridorKey} className="min-w-[800px] border border-slate-200 rounded-lg p-3.5 bg-slate-50/50 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded bg-rail-900 text-white font-mono font-bold text-xs flex items-center justify-center">
+                        {corridorKey.slice(0, 3)}
+                      </div>
+                      <div>
+                        <span className="font-bold text-xs text-rail-950">{corridorKey}</span>
+                        <span className="text-slate-500 text-xs ml-2">({sampleBlock.corridorName || corridorKey})</span>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      {corridorBlocks.length} Block(s) Scheduled
+                    </span>
+                  </div>
+
+                  {/* 24-Hour Track Swimlane */}
+                  <div className="relative h-16 bg-white border border-slate-300 rounded-lg overflow-hidden shadow-inner flex items-center">
+                    {/* Hour Vertical Gridlines */}
+                    {Array.from({ length: 12 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="absolute top-0 bottom-0 border-r border-slate-100"
+                        style={{ left: `${(idx / 12) * 100}%` }}
+                      />
+                    ))}
+
+                    {/* Night Window Highlight (01:00 to 05:00 = 4.16% to 20.8%) */}
+                    <div
+                      className="absolute top-0 bottom-0 bg-emerald-50/60 border-x border-emerald-200/60 pointer-events-none"
+                      style={{ left: '4.16%', width: '16.66%' }}
+                      title="Standard Night Corridor Gap (01:00 - 05:00)"
+                    />
+
+                    {/* Render Corridor Blocks */}
+                    {corridorBlocks.map(blk => {
+                      const startMin = parseTimeToMinutes(blk.startTime || blk.start_time || '01:30');
+                      const endMin = parseTimeToMinutes(blk.endTime || blk.end_time || '04:30');
+                      const leftPct = (startMin / 1440) * 100;
+                      const widthPct = Math.max(5, ((endMin - startMin) / 1440) * 100);
+                      const isConflict = checkBlockConflict(blk, schedules);
+
+                      return (
+                        <div
+                          key={blk.id}
+                          onClick={() => setSelectedSchedule(blk)}
+                          style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                          className={`absolute h-12 rounded-md cursor-pointer transition-all p-1.5 flex flex-col justify-between shadow-sm hover:scale-[1.02] hover:z-20 ${
+                            isConflict
+                              ? 'bg-rose-600 text-white border-2 border-rose-800 animate-pulse ring-2 ring-rose-300'
+                              : blk.status === 'Approved' || blk.status === 'Published'
+                              ? 'bg-rail-900 text-white border border-rail-950 hover:bg-rail-800'
+                              : 'bg-amber-600 text-white border border-amber-700 hover:bg-amber-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-mono font-bold text-[10px] truncate">{blk.blockCode}</span>
+                            {isConflict && (
+                              <span className="bg-white text-rose-700 font-extrabold text-[8px] px-1 rounded">
+                                ⚠ HARD CONFLICT
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between text-[9px] opacity-90">
+                            <span>{blk.startTime}-{blk.endTime}</span>
+                            <span className="font-bold">{blk.status}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
+          /* CARD MATRIX VIEW */
           <div className="space-y-4">
             {schedules.map((blk) => (
               <div
@@ -287,12 +442,17 @@ export const BlockSchedule = () => {
                       </span>
                       <span className="font-bold text-xs text-slate-800">{blk.corridorName}</span>
                       <StatusBadge status={blk.status} />
+                      {checkBlockConflict(blk, schedules) && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                          ⚠ HARD CONFLICT
+                        </span>
+                      )}
                     </div>
 
                     <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
                       <span className="flex items-center gap-1 font-medium text-slate-700">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{blk.date} • {blk.startTime} – {blk.endTime} ({blk.durationHours} hrs)</span>
+                        <span>{formatDateDisplay(blk.date)} • {blk.startTime} – {blk.endTime} ({blk.durationHours} hrs)</span>
                       </span>
                       <span className="text-slate-300">•</span>
                       <span>Speed Caution: <strong className="text-slate-700">{blk.speedRestrictionKmph || 30} km/h</strong></span>
@@ -337,7 +497,7 @@ export const BlockSchedule = () => {
           isOpen={Boolean(selectedSchedule)}
           onClose={() => setSelectedSchedule(null)}
           title={`Block Specification: ${selectedSchedule.blockCode}`}
-          subtitle={`${selectedSchedule.corridorName} • Scheduled: ${selectedSchedule.date}`}
+          subtitle={`${selectedSchedule.corridorName} • Scheduled: ${formatDateDisplay(selectedSchedule.date)}`}
           footer={
             <div className="flex items-center justify-between w-full">
               <span className="text-xs text-slate-500">
@@ -381,7 +541,7 @@ export const BlockSchedule = () => {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 bg-slate-50 rounded-lg border border-slate-200">
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Date</div>
-                <div className="font-semibold text-slate-800 mt-1">{selectedSchedule.date}</div>
+                <div className="font-semibold text-slate-800 mt-1">{formatDateDisplay(selectedSchedule.date)}</div>
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Allocated Time</div>

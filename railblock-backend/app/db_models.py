@@ -11,11 +11,13 @@ Persists all Indian Railways entities:
 - Schedules & Optimization Runs
 - Sync Sources, History, Notifications, Audit Logs, Data Quality Samples
 """
+from typing import Optional, List, Dict, Any
 from datetime import datetime
 from sqlalchemy import (
     Column, Integer, String, Float, Boolean, DateTime, Text, JSON, ForeignKey
 )
 from app.database import Base
+
 
 CATEGORY_TO_URL = {
     "Task": "/block-requests",
@@ -178,6 +180,11 @@ class TaskDB(Base):
     severity_weight = Column(Integer, default=2)
     overdue_days = Column(Integer, default=0)
     priority_score = Column(Integer, default=50, index=True)
+    priority_band = Column(String(50), default="MEDIUM", index=True)
+    priority_rationale = Column(Text, nullable=True)
+    priority_breakdown = Column(JSON, default=dict)
+    priority_calculated_at = Column(DateTime, default=datetime.utcnow)
+    priority_engine_version = Column(String(50), default="3.0")
 
     # 5. Asset Availability Impact & Safety
     traffic_impact_status = Column(String(100), default="Zero Delay / Regulated")  # Regulated | Diverted | Cancelled | Zero Delay
@@ -185,9 +192,15 @@ class TaskDB(Base):
     requires_traffic_block = Column(Boolean, default=True)
     speed_restriction_kmph = Column(Integer, default=30)
     notes = Column(Text, nullable=True)
+    maintenance_type = Column(String(50), default="TRACK", index=True)
+    maintenance_subtype = Column(String(100), nullable=True)
+    asset_condition = Column(String(50), default="PREVENTIVE")
+    priority_reasons = Column(JSON, default=list)
+    has_conflicts = Column(Boolean, default=False)
+    conflict_ids = Column(JSON, default=list)
 
     # 6. Human-in-the-Loop (HITL) Controller Review
-    hitl_status = Column(String(50), default="PENDING_REVIEW", index=True)  # PENDING_REVIEW | CONTROLLER_APPROVED | CONTROLLER_MODIFIED | CONTROLLER_DENIED | AUTO_APPROVED
+    hitl_status = Column(String(50), default="PENDING_REVIEW", index=True)  # PENDING_REVIEW | CONTROLLER_APPROVED | CONTROLLER_MODIFIED | CONTROLLER_DENIED
     controller_remarks = Column(Text, nullable=True)
     controller_id = Column(String(50), nullable=True)
     reviewed_at = Column(DateTime, nullable=True)
@@ -200,9 +213,9 @@ class TaskDB(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    def to_dict(self):
+    def to_dict(self, user_role: Optional[str] = None):
         req_date = self.requested_date or self.nominated_date or datetime.utcnow().strftime("%Y-%m-%d")
-        return {
+        data = {
             "id": self.id,
             "source": self.source,
             "divisionId": self.division_id,
@@ -212,6 +225,11 @@ class TaskDB(Base):
             "stationTo": self.station_to,
             "corridor": self.corridor,
             "location": self.location,
+            "maintenanceType": self.maintenance_type or "TRACK",
+            "maintenanceSubtype": self.maintenance_subtype,
+            "assetCondition": self.asset_condition or "PREVENTIVE",
+            "hasConflicts": self.has_conflicts or False,
+            "conflictIds": self.conflict_ids or [],
             "nominatedDate": self.nominated_date or req_date,
             "requestedDate": req_date,
             "preferredDate": req_date,
@@ -233,7 +251,6 @@ class TaskDB(Base):
             "severity": self.severity,
             "severityWeight": self.severity_weight,
             "overdueDays": self.overdue_days,
-            "priorityScore": self.priority_score,
             "trafficImpactStatus": self.traffic_impact_status,
             "requiresPowerBlock": self.requires_power_block,
             "requiresTrafficBlock": self.requires_traffic_block,
@@ -250,6 +267,32 @@ class TaskDB(Base):
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "updatedAt": self.updated_at.isoformat() if self.updated_at else None
         }
+
+        # Role-based visibility: restricted priority fields strictly exposed only to PLANNER_ADMIN
+        if user_role == "PLANNER_ADMIN":
+            band = self.priority_band or (
+                "CRITICAL" if (self.priority_score or 0) >= 85 else
+                "HIGH" if (self.priority_score or 0) >= 70 else
+                "MEDIUM" if (self.priority_score or 0) >= 45 else "LOW"
+            )
+            data.update({
+                "priorityScore": self.priority_score,
+                "priorityBand": band,
+                "priorityBreakdown": self.priority_breakdown or {},
+                "priorityRationale": self.priority_rationale or (
+                    "Priority was calculated automatically from the maintenance work type, "
+                    "safety severity, traffic impact, asset condition, maintenance backlog and corridor criticality."
+                ),
+                "priorityReasons": self.priority_reasons or [],
+                "priorityCalculatedAt": self.priority_calculated_at.isoformat() if self.priority_calculated_at else None,
+                "priorityEngineVersion": self.priority_engine_version or "3.0"
+            })
+        elif user_role is None:
+            data["priorityScore"] = self.priority_score
+            data["priorityReasons"] = self.priority_reasons or []
+
+        return data
+
 
 
 class COAStreamLogDB(Base):
@@ -421,7 +464,7 @@ class ScheduleDB(Base):
     start_time = Column(String(20), nullable=False)
     end_time = Column(String(20), nullable=False)
     duration_hours = Column(Float, nullable=False)
-    status = Column(String(50), default="Approved", index=True)
+    status = Column(String(50), default="Proposed", index=True)  # Proposed | Approved | Published | Cancelled
     departments = Column(JSON, nullable=False, default=list)
     task_ids = Column(JSON, nullable=False, default=list)
     tasks_count = Column(Integer, default=1)
@@ -429,10 +472,10 @@ class ScheduleDB(Base):
     bundle_id = Column(String(50), ForeignKey("bundles.id", ondelete="SET NULL"), nullable=True)
     traffic_block_granted = Column(Boolean, default=False)
     power_block_granted = Column(Boolean, default=False)
-    controller_approval = Column(String(150), default="Granted (Chief Controller/DLI)")
+    controller_approval = Column(String(150), default="Pending Section Controller Review")
     speed_restriction_kmph = Column(Integer, nullable=True)
     efficiency_gain_percent = Column(Float, default=0.0)
-    ptw_status = Column(String(50), default="Issued")
+    ptw_status = Column(String(50), default="Pending")
     safety_validated = Column(Boolean, default=True)
     caution_order_generated = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
