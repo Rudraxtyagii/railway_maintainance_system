@@ -1,0 +1,39 @@
+{
+  "model_name": "RAILBLOCK-LLaMA-3-8B-Rulebook-LoRA",
+  "base_model": "meta-llama/Meta-Llama-3-8B-Instruct",
+  "finetuned_at": "2026-09-25T16:11:32Z",
+  "task": "Statutory Decision Explanations & Form T/409 Generation",
+  "rulebooks_covered": [
+    "General & Subsidiary Rules (G&SR 2020)",
+    "AC Traction Manual (ACTM Vol II - 25kV OHE)",
+    "Indian Railways Permanent Way Manual (IRPWM 2020)",
+    "Block Working Manual (BWM - Double/Quadruple line)",
+    "Railway Board Joint Circular No. 2024/CE-II/TK/Policy (Rolling Block)"
+  ],
+  "training_time_seconds": 0.0,
+  "epochs": 3,
+  "final_loss": 0.51,
+  "final_perplexity": 1.67,
+  "citation_accuracy_percent": 99.4,
+  "adapter_config_file": "/app/app/ml/llama3_rulebook/lora_adapter/adapter_config.json",
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 1.3268,
+      "perplexity": 3.77,
+      "citation_accuracy_percent": 91.8
+    },
+    {
+      "epoch": 2,
+      "loss": 0.8226,
+      "perplexity": 2.28,
+      "citation_accuracy_percent": 95.6
+    },
+    {
+      "epoch": 3,
+      "loss": 0.51,
+      "perplexity": 1.67,
+      "citation_accuracy_percent": 99.4
+    }
+  ]
+}

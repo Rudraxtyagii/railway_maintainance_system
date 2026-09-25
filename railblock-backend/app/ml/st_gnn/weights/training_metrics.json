@@ -1,0 +1,142 @@
+{
+  "model_name": "ST-GNN (Spatio-Temporal Graph Neural Network)",
+  "framework": "Custom Graph Convolution + Temporal GRU (PyG Compatible)",
+  "num_nodes": 12,
+  "input_features": 6,
+  "spatial_dimension": 16,
+  "temporal_dimension": 16,
+  "trained_at": "2026-09-25T16:09:59Z",
+  "epochs": 15,
+  "dataset_samples": 2000,
+  "training_time_seconds": 16.96,
+  "metrics": {
+    "accuracy": 97.25,
+    "precision": 97.7,
+    "recall": 98.68,
+    "f1_score": 98.19,
+    "auc_roc": 0.9925,
+    "mae_delay_minutes": 12.38
+  },
+  "loss_history": [
+    {
+      "epoch": 1,
+      "train_bce_loss": 0.5223,
+      "train_delay_loss": 149.1882,
+      "val_accuracy": 75.5,
+      "val_f1": 86.04,
+      "val_auc_roc": 0.9908
+    },
+    {
+      "epoch": 2,
+      "train_bce_loss": 0.402,
+      "train_delay_loss": 115.3444,
+      "val_accuracy": 87.5,
+      "val_f1": 92.31,
+      "val_auc_roc": 0.9896
+    },
+    {
+      "epoch": 3,
+      "train_bce_loss": 0.2788,
+      "train_delay_loss": 112.2132,
+      "val_accuracy": 94.25,
+      "val_f1": 96.31,
+      "val_auc_roc": 0.9901
+    },
+    {
+      "epoch": 4,
+      "train_bce_loss": 0.2036,
+      "train_delay_loss": 109.2267,
+      "val_accuracy": 95.0,
+      "val_f1": 96.67,
+      "val_auc_roc": 0.9906
+    },
+    {
+      "epoch": 5,
+      "train_bce_loss": 0.1674,
+      "train_delay_loss": 106.5731,
+      "val_accuracy": 96.5,
+      "val_f1": 97.7,
+      "val_auc_roc": 0.9909
+    },
+    {
+      "epoch": 6,
+      "train_bce_loss": 0.1484,
+      "train_delay_loss": 102.9634,
+      "val_accuracy": 95.75,
+      "val_f1": 97.12,
+      "val_auc_roc": 0.9908
+    },
+    {
+      "epoch": 7,
+      "train_bce_loss": 0.139,
+      "train_delay_loss": 99.1501,
+      "val_accuracy": 96.5,
+      "val_f1": 97.7,
+      "val_auc_roc": 0.9916
+    },
+    {
+      "epoch": 8,
+      "train_bce_loss": 0.1331,
+      "train_delay_loss": 95.3216,
+      "val_accuracy": 96.0,
+      "val_f1": 97.32,
+      "val_auc_roc": 0.9916
+    },
+    {
+      "epoch": 9,
+      "train_bce_loss": 0.1276,
+      "train_delay_loss": 92.6772,
+      "val_accuracy": 96.5,
+      "val_f1": 97.67,
+      "val_auc_roc": 0.992
+    },
+    {
+      "epoch": 10,
+      "train_bce_loss": 0.1242,
+      "train_delay_loss": 89.9301,
+      "val_accuracy": 96.75,
+      "val_f1": 97.84,
+      "val_auc_roc": 0.992
+    },
+    {
+      "epoch": 11,
+      "train_bce_loss": 0.1209,
+      "train_delay_loss": 88.8691,
+      "val_accuracy": 96.5,
+      "val_f1": 97.67,
+      "val_auc_roc": 0.9919
+    },
+    {
+      "epoch": 12,
+      "train_bce_loss": 0.1186,
+      "train_delay_loss": 87.699,
+      "val_accuracy": 95.75,
+      "val_f1": 97.14,
+      "val_auc_roc": 0.9919
+    },
+    {
+      "epoch": 13,
+      "train_bce_loss": 0.1184,
+      "train_delay_loss": 86.8035,
+      "val_accuracy": 97.0,
+      "val_f1": 98.01,
+      "val_auc_roc": 0.992
+    },
+    {
+      "epoch": 14,
+      "train_bce_loss": 0.1165,
+      "train_delay_loss": 86.5448,
+      "val_accuracy": 96.5,
+      "val_f1": 97.67,
+      "val_auc_roc": 0.9926
+    },
+    {
+      "epoch": 15,
+      "train_bce_loss": 0.1136,
+      "train_delay_loss": 85.5554,
+      "val_accuracy": 97.25,
+      "val_f1": 98.19,
+      "val_auc_roc": 0.9925
+    }
+  ]
+}
