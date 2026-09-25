@@ -160,6 +160,13 @@ def create_task(body: TaskCreate, db: Session = Depends(get_db), current_user: d
         requires_power_block=bool(body.requiresPowerBlock),
         requires_traffic_block=bool(body.requiresTrafficBlock),
         speed_restriction_kmph=body.speedRestrictionKmph or 30,
+        track_machine_type=body.trackMachineType,
+        tower_wagon_required=bool(body.towerWagonRequired),
+        material_train_required=bool(body.materialTrainRequired),
+        signalling_disconnection_required=bool(body.signallingDisconnectionRequired),
+        ohe_isolation_required=bool(body.oheIsolationRequired),
+        rule_citation_ref=body.ruleCitationRef,
+        wtt_window_id=body.wttWindowId,
         notes=body.notes,
         created_by=creator_username,
         created_by_user_id=creator_id,
@@ -318,6 +325,20 @@ def update_task(task_id: str, body: dict, db: Session = Depends(get_db), current
         task.planned_end_time = body["plannedEndTime"]
     if "speedRestrictionKmph" in body:
         task.speed_restriction_kmph = int(body["speedRestrictionKmph"])
+    if "trackMachineType" in body:
+        task.track_machine_type = body["trackMachineType"]
+    if "towerWagonRequired" in body:
+        task.tower_wagon_required = bool(body["towerWagonRequired"])
+    if "materialTrainRequired" in body:
+        task.material_train_required = bool(body["materialTrainRequired"])
+    if "signallingDisconnectionRequired" in body:
+        task.signalling_disconnection_required = bool(body["signallingDisconnectionRequired"])
+    if "oheIsolationRequired" in body:
+        task.ohe_isolation_required = bool(body["oheIsolationRequired"])
+    if "ruleCitationRef" in body:
+        task.rule_citation_ref = body["ruleCitationRef"]
+    if "wttWindowId" in body:
+        task.wtt_window_id = body["wttWindowId"]
 
     # Recalculate deterministic priority server-side (ignore any client-provided priority score)
     prio_res = calculate_system_priority(

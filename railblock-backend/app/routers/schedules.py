@@ -1,8 +1,11 @@
+import logging
 from typing import Dict, List, Optional
 from datetime import datetime
 import uuid
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger("railblock.schedules")
 
 from app.auth import get_current_user, require_roles, TokenData
 from app.database import get_db
@@ -93,43 +96,52 @@ def generate_master_schedule(db: Session = Depends(get_db)):
                 t.status = "Proposed"
                 t.hitl_status = "PENDING_REVIEW"
     else:
-        # Fallback if no windows in DB
+        # Obtain authoritative timetable-derived windows from WTT data layer
+        from app.domain.timetable import derive_timetable_windows
         corrs = db.query(CorridorDB).all() or []
-        for c in corrs:
-            corr_tasks = [t for t in tasks if t.corridor == c.code]
-            task_ids = [t.id for t in corr_tasks] if corr_tasks else [f"TSK-PLAN-{c.code}-01"]
-            depts = list({t.department for t in corr_tasks}) if corr_tasks else ["Engineering", "Traction Distribution"]
-            block_id = f"SCH-{c.code}-{uuid.uuid4().hex[:4].upper()}"
-            block_code = f"BLK-{c.code}-{datetime.utcnow().strftime('%Y%m%d')}-01"
+        today_str = datetime.utcnow().strftime("%Y-%m-%d")
 
-            sch = ScheduleDB(
-                id=block_id,
-                block_id=block_id,
-                block_code=block_code,
-                corridor=c.code,
-                corridor_name=c.name,
-                date=datetime.utcnow().strftime("%Y-%m-%d"),
-                start_time="01:30",
-                end_time="04:30",
-                duration_hours=3.0,
-                departments=depts,
-                task_ids=task_ids,
-                tasks_count=len(task_ids),
-                priority="High",
-                bundle_id=f"BUN-{c.code}-01",
-                status="Proposed",
-                traffic_block_granted=False,
-                power_block_granted=False,
-                controller_approval="Pending Section Controller Review",
-                speed_restriction_kmph=30,
-                efficiency_gain_percent=35.0,
-                ptw_status="Pending",
-                safety_validated=True,
-                caution_order_generated=False,
-                created_at=datetime.utcnow()
-            )
-            db.add(sch)
-            generated.append(sch)
+        for c in corrs:
+            wtt_windows, wtt_status = derive_timetable_windows(c.code, today_str)
+            if wtt_status == "DATA_INSUFFICIENT_FOR_SCHEDULING" or not wtt_windows:
+                logger.warning(f"Corridor {c.code}: DATA_INSUFFICIENT_FOR_SCHEDULING. Skipping window synthesis.")
+                continue
+
+            for w in wtt_windows:
+                corr_tasks = [t for t in tasks if t.corridor == c.code]
+                task_ids = [t.id for t in corr_tasks] if corr_tasks else [f"TSK-PLAN-{c.code}-{w['id'][-4:]}"]
+                depts = list({t.department for t in corr_tasks}) if corr_tasks else ["Engineering", "Traction Distribution"]
+                block_id = f"SCH-{c.code}-{uuid.uuid4().hex[:4].upper()}"
+                block_code = f"BLK-{c.code}-{datetime.utcnow().strftime('%Y%m%d')}-{w['id'][-4:]}"
+
+                sch = ScheduleDB(
+                    id=block_id,
+                    block_id=block_id,
+                    block_code=block_code,
+                    corridor=c.code,
+                    corridor_name=c.name,
+                    date=today_str,
+                    start_time=w["startTime"],
+                    end_time=w["endTime"],
+                    duration_hours=w["durationHours"],
+                    departments=depts,
+                    task_ids=task_ids,
+                    tasks_count=len(task_ids),
+                    priority="High",
+                    bundle_id=f"BUN-{c.code}-{w['id'][-4:]}",
+                    status="Proposed",
+                    traffic_block_granted=False,
+                    power_block_granted=False,
+                    controller_approval="Pending Section Controller Review",
+                    speed_restriction_kmph=30,
+                    efficiency_gain_percent=35.0,
+                    ptw_status="Pending",
+                    safety_validated=True,
+                    caution_order_generated=False,
+                    created_at=datetime.utcnow()
+                )
+                db.add(sch)
+                generated.append(sch)
 
             for t in corr_tasks:
                 t.status = "Proposed"

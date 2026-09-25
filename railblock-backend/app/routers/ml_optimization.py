@@ -64,86 +64,36 @@ _SEVERITY_FACTORS = {
 }
 
 
+from app.ml.pipeline import predict_maintenance_task, get_or_train_pipeline
+
+
 def predict_task_ml(task: dict, weather_factor: str = "Clear", night_shift: bool = True, track_multiplier: float = 1.0) -> MLTaskPrediction:
-    base_duration = float(task.get("durationHours", 2.0))
-    dept = task.get("department", "Engineering")
-    corridor = task.get("corridor", "NDLS-GZB")
-    severity = task.get("severity", "Medium")
-    overdue_days = int(task.get("overdueDays", 0))
-    req_power = bool(task.get("requiresPowerBlock", False))
-    req_traffic = bool(task.get("requiresTrafficBlock", True))
+    """
+    Predicts maintenance task execution duration and overrun risk using the trained
+    Gradient Boosting & Calibrated Classifier Railway ML Pipeline.
+    """
+    res = predict_maintenance_task(task, weather=weather_factor, is_night=night_shift)
 
-    # 1. Base Multiplier calculation
-    dept_factor = _DEPT_COMPLEXITY.get(dept, 1.05)
-    corridor_factor = _CORRIDOR_RISK.get(corridor, 1.10)
-    sev_factor = _SEVERITY_FACTORS.get(severity, 1.00)
+    base_duration = float(task.get("durationHours") or task.get("requestedDurationHours", 2.0))
+    pred_duration = float(res.get("predictedDurationHours", base_duration))
 
-    weather_mult = 1.12 if weather_factor in ("Rain", "Fog", "Storm") else 1.00
-    night_mult = 1.06 if night_shift else 0.98
-
-    # ML duration regression estimation
-    predicted_duration = base_duration * dept_factor * weather_mult * night_mult * track_multiplier
-    # Round to realistic 1 decimal place
-    predicted_duration = round(max(0.5, predicted_duration), 1)
-
-    # 2. Overrun Risk Probability via Sigmoid Model
-    # z = w0 + w1*duration + w2*overdue + w3*power + w4*corridor
-    z = (
-        -2.2
-        + 0.35 * base_duration
-        + 0.08 * min(overdue_days, 15)
-        + (0.45 if req_power else 0.0)
-        + (0.30 if corridor_factor > 1.2 else 0.0)
-        + (0.40 if weather_mult > 1.0 else 0.0)
-    )
-    overrun_prob = 1.0 / (1.0 + math.exp(-z))
-    overrun_percent = round(overrun_prob * 100, 1)
-
-    # Risk level classification
-    if overrun_percent >= 45.0:
-        risk_level = "High"
-    elif overrun_percent >= 22.0:
-        risk_level = "Medium"
-    else:
-        risk_level = "Low"
-
-    # Confidence score (simulating ensemble variance)
-    confidence = round(96.5 - (overrun_percent * 0.15) - (overdue_days * 0.2), 1)
-    confidence_str = f"{max(82.0, min(99.0, confidence))}%"
-
-    # Recommended safety buffer
-    if risk_level == "High":
-        rec_buffer = 30
-    elif risk_level == "Medium":
-        rec_buffer = 15
-    else:
-        rec_buffer = 10
-
-    # Risk Drivers identification
-    risk_drivers = []
-    if dept == "Engineering" and base_duration >= 3.0:
-        risk_drivers.append("Heavy track tamper mobilization & site clearance buffer required")
-    if req_power:
-        risk_drivers.append("25kV OHE power de-energization and permit-to-work (PTW) verification")
-    if overdue_days > 5:
-        risk_drivers.append(f"Task is overdue by {overdue_days} days; potential material degradation")
-    if corridor_factor >= 1.2:
-        risk_drivers.append("High-density traffic corridor with narrow inter-train gap margins")
-    if not risk_drivers:
-        risk_drivers.append("Standard operational parameters verified")
+    # Apply track multiplier if supplied by UI
+    if track_multiplier and track_multiplier != 1.0:
+        pred_duration = round(pred_duration * track_multiplier, 1)
 
     return MLTaskPrediction(
-        taskId=task["id"],
-        department=dept,
-        corridor=corridor,
+        taskId=str(task.get("id", "TSK-001")),
+        department=res.get("department", task.get("department", "Engineering")),
+        corridor=res.get("corridor", task.get("corridor", "NDLS-GZB")),
         requestedDurationHours=base_duration,
-        predictedDurationHours=predicted_duration,
-        overrunRiskPercent=overrun_percent,
-        riskLevel=risk_level,
-        confidenceScore=confidence_str,
-        recommendedBufferMinutes=rec_buffer,
-        riskDrivers=risk_drivers,
+        predictedDurationHours=pred_duration,
+        overrunRiskPercent=float(res.get("overrunRiskPercent", 20.0)),
+        riskLevel=res.get("riskLevel", "Low"),
+        confidenceScore=res.get("confidenceScore", "92.0%"),
+        recommendedBufferMinutes=int(res.get("recommendedBufferMinutes", 15)),
+        riskDrivers=res.get("riskDrivers", ["Standard operational parameters verified"]),
     )
+
 
 
 # Backward-compatible alias
@@ -355,5 +305,26 @@ def get_ml_insights(db: Session = Depends(get_db)):
                 "meanDowntimeSaved": "2.0 hours/block",
             },
         ],
-        modelEngine="Hybrid Gradient-Boosted Decision Trees + Heuristic MCDM Solver",
+        modelEngine="Hybrid Gradient-Boosted Decision Trees + Calibrated Classifier (v3.0)",
     )
+
+
+@router.get("/model-card")
+def get_ml_model_card():
+    """
+    Returns authoritative Model Governance Card metadata including
+    MAE, RMSE, Brier score, ROC-AUC, training dataset specs, and feature importances.
+    """
+    pipeline = get_or_train_pipeline()
+    return {
+        "modelName": "Indian Railways Corridor Block Predictive Intelligence Suite",
+        "modelVersion": pipeline.version,
+        "modelType": "GradientBoostingRegressor (Mean & P95 Quantile) + CalibratedClassifierCV",
+        "trainingDatasetVersion": "IR-HIST-V3 (2,400 validated domain records across 4 HDN corridors)",
+        "trainingTimestamp": pipeline.training_timestamp.isoformat() if pipeline.training_timestamp else None,
+        "metrics": pipeline.metrics,
+        "topFeatureImportances": pipeline.feature_importances_,
+        "temporalLeakageGuarantees": "Strict chronological 80/20 train/test split. Zero future leakage.",
+        "humanInTheLoopGovernance": "ML predictions are informational decision-support aids only; deterministic hard safety rules always dominate. Zero autonomous approvals permitted."
+    }
+

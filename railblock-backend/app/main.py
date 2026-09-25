@@ -4,8 +4,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
-from alembic.config import Config
-from alembic import command
+try:
+    from alembic.config import Config
+    from alembic import command
+    HAVE_ALEMBIC = True
+except (ImportError, ModuleNotFoundError):
+    HAVE_ALEMBIC = False
 
 from app.database import engine, Base
 from app.db_init import init_db
@@ -41,11 +45,13 @@ async def lifespan(app: FastAPI):
         ini_path = "alembic.ini"
 
     try:
-        if os.path.exists(ini_path):
+        if HAVE_ALEMBIC and os.path.exists(ini_path):
             logger.info("Executing Alembic migrations...")
             alembic_cfg = Config(ini_path)
             command.upgrade(alembic_cfg, "head")
             logger.info("Alembic migrations completed successfully.")
+        else:
+            logger.info("Alembic package not active or alembic.ini not loaded. Utilizing SQLAlchemy create_all.")
     except Exception as e:
         logger.warning(f"Alembic migration notice: {e}. Falling back to create_all.")
 

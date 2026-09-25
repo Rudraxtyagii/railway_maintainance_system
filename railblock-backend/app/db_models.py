@@ -199,6 +199,15 @@ class TaskDB(Base):
     has_conflicts = Column(Boolean, default=False)
     conflict_ids = Column(JSON, default=list)
 
+    # Authentic Indian Railways Operational Parameters (v3.0)
+    track_machine_type = Column(String(50), default="NONE")  # BCM | CSM | UNIMAT | TRT | NONE
+    tower_wagon_required = Column(Boolean, default=False)
+    material_train_required = Column(Boolean, default=False)
+    signalling_disconnection_required = Column(Boolean, default=False)  # Form S&T 1030
+    ohe_isolation_required = Column(Boolean, default=False)  # ACTM Vol II / PTW
+    rule_citation_ref = Column(String(100), default="G&SR / IRPWM")
+    wtt_window_id = Column(String(50), nullable=True)
+
     # 6. Human-in-the-Loop (HITL) Controller Review
     hitl_status = Column(String(50), default="PENDING_REVIEW", index=True)  # PENDING_REVIEW | CONTROLLER_APPROVED | CONTROLLER_MODIFIED | CONTROLLER_DENIED
     controller_remarks = Column(Text, nullable=True)
@@ -255,6 +264,13 @@ class TaskDB(Base):
             "requiresPowerBlock": self.requires_power_block,
             "requiresTrafficBlock": self.requires_traffic_block,
             "speedRestrictionKmph": self.speed_restriction_kmph,
+            "trackMachineType": self.track_machine_type or "NONE",
+            "towerWagonRequired": self.tower_wagon_required or False,
+            "materialTrainRequired": self.material_train_required or False,
+            "signallingDisconnectionRequired": self.signalling_disconnection_required or False,
+            "oheIsolationRequired": self.ohe_isolation_required or False,
+            "ruleCitationRef": self.rule_citation_ref or "G&SR / IRPWM",
+            "wttWindowId": self.wtt_window_id,
             "notes": self.notes,
             "hitlStatus": self.hitl_status,
             "controllerRemarks": self.controller_remarks,
@@ -663,4 +679,342 @@ class DataQualitySampleDB(Base):
             "rawText": self.raw_text,
             "parsingStatus": self.parsing_status,
             "parsed": self.parsed
+        }
+
+
+# ==============================================================================
+# Official Indian Railways Document & WTT Architecture Models (v3.0)
+# ==============================================================================
+
+class RailwayDocumentDB(Base):
+    __tablename__ = "railway_documents"
+
+    id = Column(String(50), primary_key=True, index=True)
+    name = Column(String(200), nullable=False)
+    issuing_authority = Column(String(200), nullable=False)
+    railway_zone = Column(String(100), default="All India")
+    division = Column(String(100), default="All Divisions")
+    document_type = Column(String(100), nullable=False)
+    edition_year = Column(Integer, default=2020)
+    source_url = Column(String(500), nullable=True)
+    retrieval_date = Column(String(50), default="2026-09-25")
+    checksum_sha256 = Column(String(64), nullable=True)
+    pages_sections_used = Column(JSON, default=list)
+    validity_status = Column(String(50), default="Active")
+    core_concepts = Column(JSON, default=list)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "issuingAuthority": self.issuing_authority,
+            "railwayZone": self.railway_zone,
+            "division": self.division,
+            "documentType": self.document_type,
+            "editionYear": self.edition_year,
+            "sourceUrl": self.source_url,
+            "retrievalDate": self.retrieval_date,
+            "checksumSha256": self.checksum_sha256,
+            "pagesSectionsUsed": self.pages_sections_used or [],
+            "validityStatus": self.validity_status,
+            "coreConcepts": self.core_concepts or [],
+            "createdAt": self.created_at.isoformat() if self.created_at else None
+        }
+
+
+class TimetableVersionDB(Base):
+    __tablename__ = "timetable_versions"
+
+    id = Column(String(50), primary_key=True, index=True)
+    zone = Column(String(100), nullable=False)
+    division = Column(String(100), nullable=False)
+    edition = Column(String(50), nullable=False)
+    valid_from = Column(String(50), nullable=False)
+    valid_to = Column(String(50), nullable=True)
+    checksum = Column(String(64), nullable=True)
+    trains_count = Column(Integer, default=0)
+    sections_count = Column(Integer, default=0)
+    status = Column(String(50), default="Active")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "zone": self.zone,
+            "division": self.division,
+            "edition": self.edition,
+            "validFrom": self.valid_from,
+            "validTo": self.valid_to,
+            "checksum": self.checksum,
+            "trainsCount": self.trains_count,
+            "sectionsCount": self.sections_count,
+            "status": self.status,
+            "createdAt": self.created_at.isoformat() if self.created_at else None
+        }
+
+
+class StationDB(Base):
+    __tablename__ = "stations"
+
+    code = Column(String(20), primary_key=True, index=True)
+    name = Column(String(150), nullable=False)
+    km = Column(Float, default=0.0)
+    division = Column(String(100), default="DLI")
+    zone = Column(String(100), default="NR")
+    platforms = Column(Integer, default=2)
+    interlocking = Column(String(100), default="Electronic Interlocking")
+
+    def to_dict(self):
+        return {
+            "code": self.code,
+            "name": self.name,
+            "km": self.km,
+            "division": self.division,
+            "zone": self.zone,
+            "platforms": self.platforms,
+            "interlocking": self.interlocking
+        }
+
+
+class SectionDB(Base):
+    __tablename__ = "sections"
+
+    code = Column(String(50), primary_key=True, index=True)
+    corridor_code = Column(String(50), index=True, nullable=False)
+    name = Column(String(150), nullable=False)
+    start_station = Column(String(20), nullable=False)
+    end_station = Column(String(20), nullable=False)
+    length_km = Column(Float, nullable=False)
+    max_speed_kmph = Column(Integer, default=130)
+    lines = Column(JSON, default=list)
+    block_system = Column(String(150), default="Automatic Block Signaling")
+    wtt_reference = Column(String(150), nullable=True)
+
+    def to_dict(self):
+        return {
+            "code": self.code,
+            "corridorCode": self.corridor_code,
+            "name": self.name,
+            "startStation": self.start_station,
+            "endStation": self.end_station,
+            "lengthKm": self.length_km,
+            "maxSpeedKmph": self.max_speed_kmph,
+            "lines": self.lines or [],
+            "blockSystem": self.block_system,
+            "wttReference": self.wtt_reference
+        }
+
+
+class TrainDB(Base):
+    __tablename__ = "trains"
+
+    train_no = Column(String(20), primary_key=True, index=True)
+    train_name = Column(String(150), nullable=False)
+    train_type = Column(String(100), default="Mail/Express")
+    origin = Column(String(50), nullable=False)
+    destination = Column(String(50), nullable=False)
+    max_speed_kmph = Column(Integer, default=110)
+    priority_rank = Column(Integer, default=3)  # 1: Vande Bharat/Rajdhani, 2: Shatabdi, 3: SF, 4: Express, 5: Freight
+
+    def to_dict(self):
+        return {
+            "trainNo": self.train_no,
+            "trainName": self.train_name,
+            "trainType": self.train_type,
+            "origin": self.origin,
+            "destination": self.destination,
+            "maxSpeedKmph": self.max_speed_kmph,
+            "priorityRank": self.priority_rank
+        }
+
+
+class TrainPathDB(Base):
+    __tablename__ = "train_paths"
+
+    id = Column(String(50), primary_key=True, index=True)
+    train_no = Column(String(20), ForeignKey("trains.train_no", ondelete="CASCADE"), index=True, nullable=False)
+    corridor = Column(String(50), index=True, nullable=False)
+    line = Column(String(100), default="UP Main")
+    direction = Column(String(10), default="UP")
+    entry_time = Column(String(20), nullable=False)
+    exit_time = Column(String(20), nullable=False)
+    departure_time = Column(String(20), nullable=False)
+    wtt_table = Column(String(100), default="WTT 64 Table 1-A")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "trainNo": self.train_no,
+            "corridor": self.corridor,
+            "line": self.line,
+            "direction": self.direction,
+            "entryTime": self.entry_time,
+            "exitTime": self.exit_time,
+            "departureTime": self.departure_time,
+            "wttTable": self.wtt_table
+        }
+
+
+class OptimizationJobDB(Base):
+    __tablename__ = "optimization_jobs"
+
+    id = Column(String(50), primary_key=True, index=True)
+    corridor = Column(String(50), index=True, nullable=True)
+    date = Column(String(50), index=True, nullable=True)
+    status = Column(String(50), default="QUEUED", index=True)  # QUEUED | RUNNING | COMPLETED | FAILED | NEEDS_REVIEW
+    solver_engine = Column(String(150), default="OR-Tools CP-SAT (v9.15)")
+    total_requests = Column(Integer, default=0)
+    scheduled_count = Column(Integer, default=0)
+    conflict_count = Column(Integer, default=0)
+    runtime_ms = Column(Float, default=0.0)
+    objective_value = Column(Float, default=0.0)
+    error_message = Column(Text, nullable=True)
+    result_summary = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    completed_at = Column(DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "corridor": self.corridor,
+            "date": self.date,
+            "status": self.status,
+            "solverEngine": self.solver_engine,
+            "totalRequests": self.total_requests,
+            "scheduledCount": self.scheduled_count,
+            "conflictCount": self.conflict_count,
+            "runtimeMs": self.runtime_ms,
+            "objectiveValue": self.objective_value,
+            "errorMessage": self.error_message,
+            "resultSummary": self.result_summary or {},
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+            "completedAt": self.completed_at.isoformat() if self.completed_at else None
+        }
+
+
+class MLModelRegistryDB(Base):
+    __tablename__ = "ml_model_registry"
+
+    id = Column(String(50), primary_key=True, index=True)
+    model_name = Column(String(150), nullable=False)
+    version = Column(String(50), nullable=False)
+    model_type = Column(String(100), default="GradientBoostingRegressor")
+    training_dataset_version = Column(String(50), default="IR-HIST-V3")
+    training_timestamp = Column(DateTime, default=datetime.utcnow)
+    mae = Column(Float, default=0.0)
+    rmse = Column(Float, default=0.0)
+    brier_score = Column(Float, default=0.0)
+    r2_score = Column(Float, default=0.0)
+    feature_names = Column(JSON, default=list)
+    metrics_json = Column(JSON, default=dict)
+    status = Column(String(50), default="Production")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "modelName": self.model_name,
+            "version": self.version,
+            "modelType": self.model_type,
+            "trainingDatasetVersion": self.training_dataset_version,
+            "trainingTimestamp": self.training_timestamp.isoformat() if self.training_timestamp else None,
+            "mae": self.mae,
+            "rmse": self.rmse,
+            "brierScore": self.brier_score,
+            "r2Score": self.r2_score,
+            "featureNames": self.feature_names or [],
+            "metrics": self.metrics_json or {},
+            "status": self.status
+        }
+
+
+class MLPredictionRecordDB(Base):
+    __tablename__ = "ml_predictions"
+
+    id = Column(String(50), primary_key=True, index=True)
+    task_id = Column(String(50), index=True, nullable=False)
+    model_version = Column(String(50), default="3.0-GBR")
+    requested_duration = Column(Float, nullable=False)
+    predicted_duration = Column(Float, nullable=False)
+    overrun_risk_percent = Column(Float, default=0.0)
+    risk_level = Column(String(20), default="Medium")
+    recommended_buffer_mins = Column(Integer, default=15)
+    confidence_score = Column(Float, default=90.0)
+    uncertainty_std = Column(Float, default=0.2)
+    risk_drivers = Column(JSON, default=list)
+    input_snapshot = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "taskId": self.task_id,
+            "modelVersion": self.model_version,
+            "requestedDuration": self.requested_duration,
+            "predictedDuration": self.predicted_duration,
+            "overrunRiskPercent": self.overrun_risk_percent,
+            "riskLevel": self.risk_level,
+            "recommendedBufferMins": self.recommended_buffer_mins,
+            "confidenceScore": f"{round(self.confidence_score, 1)}%",
+            "uncertaintyStd": self.uncertainty_std,
+            "riskDrivers": self.risk_drivers or [],
+            "createdAt": self.created_at.isoformat() if self.created_at else None
+        }
+
+
+class ScheduleCandidateDB(Base):
+    __tablename__ = "schedule_candidates"
+
+    id = Column(String(50), primary_key=True, index=True)
+    job_id = Column(String(50), index=True, nullable=False)
+    candidate_rank = Column(Integer, default=1)
+    objective_score = Column(Float, default=0.0)
+    priority_score_sum = Column(Float, default=0.0)
+    delay_penalty = Column(Float, default=0.0)
+    overrun_risk_penalty = Column(Float, default=0.0)
+    schedule_payload = Column(JSON, default=list)
+    is_recommended = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "jobId": self.job_id,
+            "candidateRank": self.candidate_rank,
+            "objectiveScore": self.objective_score,
+            "priorityScoreSum": self.priority_score_sum,
+            "delayPenalty": self.delay_penalty,
+            "overrunRiskPenalty": self.overrun_risk_penalty,
+            "schedulePayload": self.schedule_payload or [],
+            "isRecommended": self.is_recommended,
+            "createdAt": self.created_at.isoformat() if self.created_at else None
+        }
+
+
+class ScheduleExplanationDB(Base):
+    __tablename__ = "schedule_explanations"
+
+    id = Column(String(50), primary_key=True, index=True)
+    schedule_id = Column(String(50), index=True, nullable=False)
+    why_this_window = Column(Text, nullable=False)
+    why_not_others = Column(Text, nullable=True)
+    constraints_checked = Column(JSON, default=list)
+    trains_affected = Column(JSON, default=list)
+    conflicts_detected = Column(JSON, default=list)
+    ml_prediction_summary = Column(JSON, default=dict)
+    rules_applied = Column(JSON, default=list)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "scheduleId": self.schedule_id,
+            "whyThisWindow": self.why_this_window,
+            "whyNotOthers": self.why_not_others,
+            "constraintsChecked": self.constraints_checked or [],
+            "trainsAffected": self.trains_affected or [],
+            "conflictsDetected": self.conflicts_detected or [],
+            "mlPredictionSummary": self.ml_prediction_summary or {},
+            "rulesApplied": self.rules_applied or [],
+            "createdAt": self.created_at.isoformat() if self.created_at else None
         }

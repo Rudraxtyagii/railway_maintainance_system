@@ -78,11 +78,39 @@ def list_corridor_windows(
     if windows:
         return [w.to_dict() for w in windows]
 
-    results = CORRIDOR_WINDOWS
-    if corridor and corridor.upper() != "ALL":
-        results = [w for w in results if w["corridor"].lower() == corridor.lower()]
-    if date:
-        results = [w for w in results if w["date"] == date]
-    if status and status.upper() != "ALL":
-        results = [w for w in results if w["status"].lower() == status.lower()]
-    return results
+    # Obtain authoritative timetable-derived windows
+    from app.domain.timetable import derive_timetable_windows
+    c_target = corridor if (corridor and corridor.upper() != "ALL") else "NDLS-GZB"
+    d_target = date or "2026-09-26"
+    derived, wtt_status = derive_timetable_windows(c_target, d_target)
+    if wtt_status == "DATA_INSUFFICIENT_FOR_SCHEDULING":
+        return []
+    return derived
+
+
+@router.get("/timetable/view", response_model=Dict[str, Any])
+def get_official_timetable_view(
+    corridor: str = Query("NDLS-GZB"),
+    line: Optional[str] = Query(None)
+):
+    """
+    Returns official Indian Railways Working Time Table (WTT) train paths,
+    section occupancy intervals, and designated maintenance margins for the corridor.
+    """
+    from app.domain.timetable import get_official_trains_for_corridor, OFFICIAL_SECTIONS
+    corr_key = str(corridor if isinstance(corridor, str) else "NDLS-GZB").upper()
+    line_key = line if isinstance(line, str) else None
+    sec = OFFICIAL_SECTIONS.get(corr_key)
+    trains = get_official_trains_for_corridor(corr_key)
+    if line_key and line_key.upper() != "ALL":
+        trains = [t for t in trains if line_key.lower() in t.get("line", "").lower()]
+
+    return {
+        "corridor": corr_key,
+        "corridorName": sec["name"] if sec else f"{corr_key} Trunk",
+        "wttReference": sec["wttReference"] if sec else "Official Railway Working Time Table",
+        "maxSpeedKmph": sec["maxSpeedKmph"] if sec else 130,
+        "blockSystem": sec["blockSystem"] if sec else "Automatic Block",
+        "trainsCount": len(trains),
+        "trainPaths": trains
+    }

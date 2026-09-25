@@ -185,5 +185,16 @@ export const mlOptimizationService = {
       ],
       modelEngine: 'Hybrid Gradient-Boosted Decision Trees + Heuristic MCDM Solver'
     };
+  },
+
+  /**
+   * ML Official Model Card
+   */
+  async getModelCard() {
+    if (!USE_MOCK) {
+      const res = await apiClient.get('/optimization/ml/model-card');
+      if (res) return res;
+    }
+    return null;
   }
 };

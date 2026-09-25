@@ -15,9 +15,12 @@ from app.db_models import (
     ConflictDB, BundleDB, ScheduleDB, AuditLogDB,
     SyncSourceDB, SyncHistoryDB, NotificationDB,
     DataQualitySampleDB, KnowledgeChunkDB, COAStreamLogDB,
-    HITLReviewDB
+    HITLReviewDB, RailwayDocumentDB, StationDB, SectionDB,
+    TrainDB, TrainPathDB
 )
 from app.rag.knowledge_base import IR_KNOWLEDGE_BASE
+from app.domain.railway_sources import get_official_source_registry
+from app.domain.timetable import OFFICIAL_STATIONS, OFFICIAL_SECTIONS, OFFICIAL_TRAIN_PATHS
 from app.data import (
     TASKS, CORRIDORS, CORRIDOR_WINDOWS,
     CONFLICTS, BUNDLES, SCHEDULES, SYNC_STATUS,
@@ -248,6 +251,92 @@ def init_db():
                 related_id="GLOBAL",
                 created_at=datetime.utcnow()
             ))
+            db.commit()
+
+        # 7. Seed Official Railway Document Source Registry if empty
+        if db.query(RailwayDocumentDB).count() == 0:
+            logger.info("Seeding RailwayDocumentDB with authoritative Indian Railways sources...")
+            for doc in get_official_source_registry():
+                db.add(RailwayDocumentDB(
+                    id=doc["documentId"],
+                    name=doc["documentName"],
+                    issuing_authority=doc["issuingAuthority"],
+                    railway_zone=doc.get("railwayZone", "All India"),
+                    division=doc.get("division", "General Operations"),
+                    document_type=doc["documentType"],
+                    edition_year=doc["editionYear"],
+                    source_url=doc.get("sourceUrl"),
+                    retrieval_date=doc.get("retrievalDate", "2026-09-25"),
+                    checksum_sha256=doc.get("checksumSha256"),
+                    pages_sections_used=doc.get("pagesSectionsUsed", []),
+                    validity_status=doc.get("validityStatus", "Active"),
+                    core_concepts=doc.get("coreConcepts", []),
+                    created_at=datetime.utcnow()
+                ))
+            db.commit()
+
+        # 8. Seed Stations if empty
+        if db.query(StationDB).count() == 0:
+            logger.info("Seeding Stations table with official railway stations...")
+            for stn_code, s in OFFICIAL_STATIONS.items():
+                db.add(StationDB(
+                    code=stn_code,
+                    name=s["name"],
+                    km=s.get("km", 0.0),
+                    division=s.get("division", "DLI"),
+                    zone=s.get("zone", "NR"),
+                    platforms=s.get("platforms", 2),
+                    interlocking=s.get("interlocking", "Electronic Interlocking")
+                ))
+            db.commit()
+
+        # 9. Seed Sections if empty
+        if db.query(SectionDB).count() == 0:
+            logger.info("Seeding Sections table with official track section definitions...")
+            for sec_code, sec in OFFICIAL_SECTIONS.items():
+                db.add(SectionDB(
+                    code=sec_code,
+                    corridor_code=sec["corridorCode"],
+                    name=sec["name"],
+                    start_station=sec["startStation"],
+                    end_station=sec["endStation"],
+                    length_km=sec["lengthKm"],
+                    max_speed_kmph=sec.get("maxSpeedKmph", 130),
+                    lines=sec.get("lines", []),
+                    block_system=sec.get("blockSystem", "Automatic Block Signaling"),
+                    wtt_reference=sec.get("wttReference")
+                ))
+            db.commit()
+
+        # 10. Seed Trains & Train Paths if empty
+        if db.query(TrainDB).count() == 0:
+            logger.info("Seeding Trains and Train Paths from Working Time Table...")
+            seen_trains = set()
+            for tp in OFFICIAL_TRAIN_PATHS:
+                t_no = tp["trainNo"]
+                if t_no not in seen_trains:
+                    db.add(TrainDB(
+                        train_no=t_no,
+                        train_name=tp["trainName"],
+                        train_type=tp.get("trainType", "Mail/Express"),
+                        origin=tp["origin"],
+                        destination=tp["destination"],
+                        max_speed_kmph=tp.get("speedKmph", 110),
+                        priority_rank=tp.get("priorityRank", 3)
+                    ))
+                    seen_trains.add(t_no)
+
+                db.add(TrainPathDB(
+                    id=f"TP-{t_no}-{tp['corridor']}-{tp['line'].replace(' ', '_')}",
+                    train_no=t_no,
+                    corridor=tp["corridor"],
+                    line=tp["line"],
+                    direction=tp.get("direction", "UP"),
+                    entry_time=tp["sectionOccupancy"]["entryTime"],
+                    exit_time=tp["sectionOccupancy"]["exitTime"],
+                    departure_time=tp["departureTime"],
+                    wtt_table=tp.get("wttTable", "WTT 64 Table 1-A")
+                ))
             db.commit()
 
         logger.info("Database initialization and foundational seeding completed successfully. Dynamic queues start clean.")

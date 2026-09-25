@@ -88,5 +88,13 @@ export const scheduleService = {
     }
     await apiClient.simulateDelay(300);
     return schedulesState;
+  },
+
+  async explainSchedule(id) {
+    if (!USE_MOCK) {
+      const res = await apiClient.get(`/optimization/explain/${id}`);
+      if (res) return res;
+    }
+    return null;
   }
 };

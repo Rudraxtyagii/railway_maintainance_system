@@ -60,5 +60,15 @@ export const corridorService = {
       if (res) return res;
     }
     return {};
+  },
+
+  async getTimetableView(corridor = 'NDLS-GZB', line = null) {
+    if (!USE_MOCK) {
+      const params = { corridor };
+      if (line) params.line = line;
+      const res = await apiClient.get('/corridors/timetable/view', params);
+      if (res) return res;
+    }
+    return null;
   }
 };

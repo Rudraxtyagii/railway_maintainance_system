@@ -353,19 +353,48 @@ export const ConflictsBundling = () => {
           }
         >
           <div className="space-y-4 text-xs">
-            <div className="p-3 bg-rose-50 rounded-lg border border-rose-200">
-              <div className="text-[10px] uppercase font-bold text-rose-700 mb-1">Operational Clash Description:</div>
-              <p className="text-slate-800 leading-relaxed">{selectedConflict.description}</p>
+            {/* Hard Conflict Warning Header */}
+            <div className="p-3 bg-rose-100/90 border border-rose-300 rounded-lg text-rose-950 space-y-1">
+              <div className="font-extrabold flex items-center gap-1.5 uppercase tracking-wide">
+                <AlertOctagon className="w-4 h-4 text-rose-700" />
+                <span>⚠ HARD CONFLICT: UNCOMPROMISING RAILWAY SAFETY CONSTRAINT</span>
+              </div>
+              <p className="text-[11px] text-rose-900">
+                This clash violates deterministic Indian Railways operating safety rules. Under G&SR Rule 15.06, open conflicts cannot be overridden by automated algorithms.
+              </p>
             </div>
 
-            <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-200">
-              <div className="text-[10px] uppercase font-bold text-emerald-800 mb-1">AI Recommended Shadow Resolution:</div>
-              <p className="text-slate-800 leading-relaxed font-medium">{selectedConflict.resolutionProposal}</p>
+            {/* WHY Section */}
+            <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
+              <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                WHY (Operational & Safety Violation):
+              </div>
+              <p className="text-slate-900 leading-relaxed font-medium">
+                {selectedConflict.description}
+              </p>
+              <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-200/60 mt-1">
+                Governing Rule: <strong className="text-slate-700 font-mono">{selectedConflict.ruleCitation || 'G&SR Rule 15.06 / BWM Rule 8.14'}</strong>
+              </div>
             </div>
 
-            <div className="p-3 bg-slate-50 rounded border border-slate-200 flex items-center justify-between">
-              <span className="text-slate-500">Involved Task IDs:</span>
-              <span className="font-mono font-bold text-slate-800">{selectedConflict.taskIds.join(' , ')}</span>
+            {/* WHAT IS REQUIRED Section */}
+            <div className="p-3.5 bg-amber-50/80 rounded-lg border border-amber-300 space-y-1.5">
+              <div className="text-[10px] uppercase font-bold text-amber-900 tracking-wider">
+                WHAT IS REQUIRED (Controller Resolution Action):
+              </div>
+              <p className="text-amber-950 font-medium leading-relaxed">
+                {selectedConflict.resolutionProposal || 'Stagger one task to an alternate night window, or formulate a sanctioned shadow bundle with 150m machine separation buffer.'}
+              </p>
+              <ul className="list-disc list-inside text-[11px] text-amber-900 space-y-0.5">
+                <li>Stagger start times to ensure 0-minute temporal overlap on the same track line.</li>
+                <li>If co-working, ensure TRD issues PTW and Section Engineer confirms metallic bonding.</li>
+                <li>Obtain Section Controller / Sr. DOM digital signature before moving schedule to Approved state.</li>
+              </ul>
+            </div>
+
+            <div className="p-2.5 bg-slate-100 rounded border border-slate-200 flex items-center justify-between text-xs">
+              <span className="text-slate-500">Involved Requisitions:</span>
+              <span className="font-mono font-bold text-slate-800">{selectedConflict.taskIds ? selectedConflict.taskIds.join(' , ') : (selectedConflict.task1Id + ' , ' + selectedConflict.task2Id)}</span>
             </div>
           </div>
         </Modal>

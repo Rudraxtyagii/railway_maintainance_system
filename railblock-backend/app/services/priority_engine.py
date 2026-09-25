@@ -128,19 +128,19 @@ def calculate_system_priority(
         reasons.append("Preventive routine maintenance cycle (+2 pts)")
     score += cond_pts
 
-    # 5. Overdue Delay Accumulation
+    # 5. Overdue Delay Accumulation (System-Designed Heuristic)
     od = max(0, int(overdue_days or 0))
     if od > 0:
         od_pts = min(od * 2, 20)
         score += od_pts
-        reasons.append(f"Maintenance backlog: Task is {od} days overdue (+{od_pts} pts)")
+        reasons.append(f"Maintenance backlog [SYSTEM-DESIGNED HEURISTIC]: Task is {od} days overdue (+{od_pts} pts)")
 
-    # 6. Corridor Density Bonus
+    # 6. Corridor Density Bonus (System-Designed Heuristic)
     c_clean = str(corridor or "NDLS-GZB").upper()
     c_bonus = CORRIDOR_DENSITY_BONUS.get(c_clean, 0)
     if c_bonus > 0:
         score += c_bonus
-        reasons.append(f"High Density Network (HDN) Corridor {c_clean} (+{c_bonus} pts)")
+        reasons.append(f"High Density Network (HDN) Corridor [SYSTEM-DESIGNED HEURISTIC]: {c_clean} (+{c_bonus} pts)")
 
     od_pts = min(od * 2, 20) if od > 0 else 0
 

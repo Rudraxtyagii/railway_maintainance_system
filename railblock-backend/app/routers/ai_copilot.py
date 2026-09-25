@@ -24,6 +24,7 @@ from app.models import (
     RAGQueryResponse,
     GroundedCitation
 )
+from app.domain.timetable import OFFICIAL_TRAIN_PATHS
 from app.realtime import broadcast_event
 from app.services.priority_engine import calculate_system_priority
 
@@ -276,11 +277,53 @@ def simulate_digital_twin_scenario(body: ScenarioSimulationRequest):
     baseline = 94.8
     simulated = max(60.0, round(baseline - loss_pct, 1))
 
-    delays = [
-        {"trainNo": "12424", "trainName": "Dbrt Rajdhani", "delayMinutes": 18 if is_fog else 4, "type": "Passenger"},
-        {"trainNo": "22436", "trainName": "Vande Bharat Exp", "delayMinutes": 22 if is_fog else 0, "type": "Passenger"},
-        {"trainNo": "12560", "trainName": "Shiv Ganga Exp", "delayMinutes": 35 if is_fog else 10, "type": "Passenger"}
-    ]
+    # Filter train paths for requested corridor
+    corridor_trains = [tp for tp in OFFICIAL_TRAIN_PATHS if tp.get("corridor") == body.corridor]
+    if not corridor_trains:
+        corridor_trains = [tp for tp in OFFICIAL_TRAIN_PATHS if tp.get("corridor") == "NDLS-GZB"]
+
+    delays = []
+    total_delay_mins = 0
+    for tp in corridor_trains:
+        train_type = tp.get("trainType", "Passenger")
+        speed_normal = float(tp.get("speedKmph", 110))
+        speed_restr = min(speed_normal, float(body.speedRestrictionKmph))
+        
+        # Calculate Section Transit Delay across 28km standard section
+        section_km = 28.0
+        time_normal_mins = (section_km / max(1.0, speed_normal)) * 60.0
+        time_restr_mins = (section_km / max(1.0, speed_restr)) * 60.0
+        speed_delay = max(0.0, time_restr_mins - time_normal_mins)
+
+        # Weather and emergency penalties
+        weather_delay = 12.0 if is_fog else (15.0 if is_monsoon else 0.0)
+        defect_delay = 10.0 if body.emergencyDefectInjected else 0.0
+        crew_factor = body.crewMobilizationDelayMinutes * 0.3
+
+        train_delay = round(speed_delay + weather_delay + defect_delay + crew_factor)
+        # Premium trains have priority dispatch regulation
+        if "Vande Bharat" in train_type or "Rajdhani" in train_type:
+            train_delay = max(2, int(train_delay * 0.75))
+
+        total_delay_mins += train_delay
+        delays.append({
+            "trainNo": tp["trainNo"],
+            "trainName": tp["trainName"],
+            "delayMinutes": train_delay,
+            "type": "Freight" if "Freight" in train_type else "Passenger",
+            "line": tp.get("line", "DN Main"),
+            "departureTime": tp.get("departureTime", "00:00")
+        })
+
+    # AI Recommendation referencing official Indian Railways manuals
+    recs = []
+    if is_fog:
+        recs.append("Enforce G&SR Rule 3.61 (Automatic Fog Signal Devices and 60 kmph speed cap).")
+    if body.speedRestrictionKmph <= 20:
+        recs.append("Impose IRPWM Para 308 Day-1 cautionary order (Form T/409) with 20 kmph ceiling.")
+    if body.requestedBlockDurationHours > 3.0:
+        recs.append("Execute BWM Rule 8.14 multi-departmental bundling to recover single 3.5h window.")
+    rec_text = " ".join(recs) if recs else "Corridor operations nominal. Maintain WTT No. 64 15-minute headway separation."
 
     return ScenarioSimulationResult(
         corridor=body.corridor,
@@ -288,10 +331,10 @@ def simulate_digital_twin_scenario(body: ScenarioSimulationRequest):
         simulatedPunctuality=simulated,
         punctualityLossPercent=round(baseline - simulated, 1),
         passengerTrainDelays=delays,
-        freightHoldingMinutes=45 if is_fog else 15,
-        overrunProbabilityPercent=58.0 if is_fog else 12.0,
-        aiRecommendation="Shift planned tamping block to 02:00 - 04:30 hrs night slot and activate Automatic Fog Signal Devices (G&SR Rule 3.61).",
-        suggestedMitigationWindow="02:00 - 04:30 IST (Night non-suburban gap)",
+        freightHoldingMinutes=45 if is_fog else (30 if is_monsoon else 15),
+        overrunProbabilityPercent=58.0 if is_fog else (35.0 if is_monsoon else 12.0),
+        aiRecommendation=rec_text,
+        suggestedMitigationWindow="01:30 - 04:30 IST (Night non-suburban gap per Operating Manual Para 7.15)",
         safetyBufferAdjustmentMinutes=25 if is_fog else 15
     )
 

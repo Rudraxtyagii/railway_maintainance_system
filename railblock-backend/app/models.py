@@ -121,6 +121,13 @@ class Task(BaseModel):
     maintenanceType: Optional[str] = "TRACK"
     maintenanceSubtype: Optional[str] = None
     assetCondition: Optional[str] = "PREVENTIVE"
+    trackMachineType: Optional[str] = None
+    towerWagonRequired: Optional[bool] = False
+    materialTrainRequired: Optional[bool] = False
+    signallingDisconnectionRequired: Optional[bool] = False
+    oheIsolationRequired: Optional[bool] = False
+    ruleCitationRef: Optional[str] = None
+    wttWindowId: Optional[str] = None
     hasConflicts: Optional[bool] = False
     conflictIds: Optional[List[str]] = None
     createdAt: Optional[str] = None
@@ -158,6 +165,13 @@ class TaskCreate(BaseModel):
     maintenanceType: Optional[str] = "TRACK"
     maintenanceSubtype: Optional[str] = None
     assetCondition: Optional[str] = "PREVENTIVE"
+    trackMachineType: Optional[str] = None
+    towerWagonRequired: Optional[bool] = False
+    materialTrainRequired: Optional[bool] = False
+    signallingDisconnectionRequired: Optional[bool] = False
+    oheIsolationRequired: Optional[bool] = False
+    ruleCitationRef: Optional[str] = None
+    wttWindowId: Optional[str] = None
     isEmergency: Optional[bool] = False
 
 
@@ -232,8 +246,13 @@ class KnowledgeChunkOut(BaseModel):
 
 class GroundedCitation(BaseModel):
     manualName: str
+    documentCode: Optional[str] = None
+    edition: Optional[str] = None
     chapter: Optional[str] = None
     ruleNumber: Optional[str] = None
+    pageNumber: Optional[str] = None
+    officialUrl: Optional[str] = None
+    confidence: Optional[float] = 1.0
     title: str
     excerpt: str
     verifiedGroundTruth: bool = True

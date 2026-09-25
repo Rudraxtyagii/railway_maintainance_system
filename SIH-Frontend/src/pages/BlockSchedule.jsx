@@ -61,6 +61,9 @@ export const BlockSchedule = () => {
 
   const [selectedSchedule, setSelectedSchedule] = useState(null);
   const [publishTarget, setPublishTarget] = useState(null);
+  const [explainData, setExplainData] = useState(null);
+  const [explainLoading, setExplainLoading] = useState(false);
+  const [controllerSignOff, setControllerSignOff] = useState('');
 
   const loadSchedules = async () => {
     try {
@@ -108,12 +111,45 @@ export const BlockSchedule = () => {
     }
   };
 
+  const openScheduleDetails = async (schedule) => {
+    setSelectedSchedule(schedule);
+    setExplainData(null);
+    setExplainLoading(true);
+    setControllerSignOff('');
+    try {
+      const expl = await scheduleService.explainSchedule(schedule.id);
+      setExplainData(expl);
+    } catch (e) {
+      console.warn('Explain schedule failed', e);
+    } finally {
+      setExplainLoading(false);
+    }
+  };
+
   const handleApprove = async (id) => {
+    if (explainData && !explainData.canApprove) {
+      addToast({
+        title: 'Approval Blocked',
+        message: 'Open hard conflicts strictly prevent block approval. Resolve all clashes first.',
+        type: 'error'
+      });
+      return;
+    }
+
+    if (!controllerSignOff.trim()) {
+      addToast({
+        title: 'Signature Required',
+        message: 'Please enter Controller Name / Staff ID for official HITL authorization.',
+        type: 'warning'
+      });
+      return;
+    }
+
     try {
       await scheduleService.approveSchedule(id);
       addToast({
         title: 'Block Approved',
-        message: `Maintenance block ${id} approved by operating planning.`,
+        message: `Maintenance block ${id} sanctioned by Controller ${controllerSignOff}.`,
         type: 'success'
       });
       loadSchedules();
@@ -517,9 +553,15 @@ export const BlockSchedule = () => {
                     {selectedSchedule.status !== 'Approved' && selectedSchedule.status !== 'Published' && (
                       <button
                         onClick={() => handleApprove(selectedSchedule.id)}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded shadow-sm"
+                        disabled={Boolean(explainData && !explainData.canApprove)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded shadow-sm transition-all ${
+                          explainData && !explainData.canApprove
+                            ? 'bg-slate-300 text-slate-500 cursor-not-allowed border border-slate-300'
+                            : 'text-white bg-emerald-700 hover:bg-emerald-800'
+                        }`}
+                        title={explainData && !explainData.canApprove ? 'Blocked: Hard conflicts present' : 'Sanction Block'}
                       >
-                        Approve Block
+                        {explainData && !explainData.canApprove ? '⚠ Sanction Blocked' : 'Approve Block (HITL)'}
                       </button>
                     )}
                     {selectedSchedule.status === 'Approved' && (
@@ -571,6 +613,88 @@ export const BlockSchedule = () => {
                 </div>
               </div>
             </div>
+
+            {/* Explainable AI Decision Transparency ("Why this Window?") */}
+            <div className="p-3.5 bg-blue-50/60 rounded-lg border border-blue-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-blue-900 text-xs flex items-center gap-1.5 font-mono">
+                  <Sparkles className="w-4 h-4 text-blue-600" />
+                  <span>Why this Window? (WTT & Railway Rule Alignment)</span>
+                </span>
+                {explainLoading && <span className="text-[10px] text-blue-600">Loading audit trail...</span>}
+              </div>
+
+              {explainData && (
+                <div className="space-y-2 text-[11px]">
+                  <p className="text-slate-800 leading-relaxed font-medium">
+                    {explainData.whyThisWindow}
+                  </p>
+
+                  {/* Protected Passenger Trains */}
+                  <div className="bg-white p-2.5 rounded border border-blue-100">
+                    <span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                      Protected Timetable Train Paths (&ge;15m Headway Buffer):
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono">
+                      {explainData.trainsProtected?.map((t, idx) => (
+                        <div key={idx} className="flex items-center justify-between text-[10px] p-1 bg-slate-50 rounded">
+                          <span className="font-semibold text-slate-800">{t.trainNo} {t.trainName}</span>
+                          <span className="text-emerald-700 font-bold px-1.5 py-0.2 bg-emerald-50 rounded border border-emerald-200">
+                            {t.status} (+{t.headwayBufferMinutes}m)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Verified Regulatory Rules */}
+                  <div className="bg-white p-2 rounded border border-blue-100">
+                    <span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                      Verified Regulatory Standards:
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {explainData.rulesChecked?.map((r, idx) => (
+                        <span key={idx} className="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 text-[10px] font-medium" title={r.summary}>
+                          {r.rule}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Open Conflict Warning Banner */}
+                  {explainData.openConflictsCount > 0 ? (
+                    <div className="p-2.5 bg-rose-100 border border-rose-300 rounded text-rose-900 font-bold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>⚠ HARD CONFLICT DETECTED ({explainData.openConflictsCount}): Block sanction strictly blocked under G&SR Rule 15.06 until clash is resolved.</span>
+                    </div>
+                  ) : (
+                    <div className="p-2 bg-emerald-50 border border-emerald-200 rounded text-emerald-800 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Zero open hard conflicts. Timetable separation certified.</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* HITL Controller Digital Signature Requirement */}
+            {isPlannerAdmin && selectedSchedule.status !== 'Approved' && (
+              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2">
+                <span className="font-bold text-amber-950 text-xs block">
+                  Mandatory Human-in-the-Loop (HITL) Controller Sign-Off:
+                </span>
+                <p className="text-[11px] text-amber-800">
+                  Per Railway Board Operating Manual, autonomous approval is prohibited. Enter designated Section Controller Name / Staff PIN to grant block.
+                </p>
+                <input
+                  type="text"
+                  placeholder="e.g. SC-R.Sharma (Sr. DOM / Section Controller)"
+                  value={controllerSignOff}
+                  onChange={(e) => setControllerSignOff(e.target.value)}
+                  className="w-full text-xs p-2 bg-white border border-amber-300 rounded font-medium text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+            )}
 
             <div>
               <div className="text-[10px] text-slate-400 uppercase font-semibold mb-1.5">Bundled Maintenance Work Orders ({selectedSchedule.taskIds?.length || 0})</div>
