@@ -357,7 +357,7 @@ export const ConflictsBundling = () => {
             <div className="p-3 bg-rose-100/90 border border-rose-300 rounded-lg text-rose-950 space-y-1">
               <div className="font-extrabold flex items-center gap-1.5 uppercase tracking-wide">
                 <AlertOctagon className="w-4 h-4 text-rose-700" />
-                <span>⚠ HARD CONFLICT: UNCOMPROMISING RAILWAY SAFETY CONSTRAINT</span>
+                <span>HARD CONFLICT: UNCOMPROMISING RAILWAY SAFETY CONSTRAINT</span>
               </div>
               <p className="text-[11px] text-rose-900">
                 This clash violates deterministic Indian Railways operating safety rules. Under G&SR Rule 15.06, open conflicts cannot be overridden by automated algorithms.

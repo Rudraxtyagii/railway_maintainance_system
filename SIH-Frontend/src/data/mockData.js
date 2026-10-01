@@ -11,10 +11,10 @@ export const DEPARTMENTS = {
 };
 
 export const CORRIDORS = [
-  { id: 'NDLS-GZB', code: 'NDLS-GZB', name: 'New Delhi – Ghaziabad (Quadruple Track)', zone: 'Northern Railway (NR)', lengthKm: 28, maxSpeed: 130 },
-  { id: 'DDU-PRYJ', code: 'DDU-PRYJ', name: 'Pt. Deen Dayal Upadhyaya – Prayagraj', zone: 'North Central Railway (NCR)', lengthKm: 153, maxSpeed: 130 },
-  { id: 'BCT-ST', code: 'BCT-ST', name: 'Mumbai Central – Surat', zone: 'Western Railway (WR)', lengthKm: 263, maxSpeed: 130 },
-  { id: 'HWH-KGP', code: 'HWH-KGP', name: 'Howrah – Kharagpur (Triple Track)', zone: 'South Eastern Railway (SER)', lengthKm: 115, maxSpeed: 120 },
+  { id: 'NDLS-GZB', code: 'NDLS-GZB', name: 'New Delhi - Ghaziabad (Quadruple Track)', zone: 'Northern Railway (NR)', lengthKm: 28, maxSpeed: 130 },
+  { id: 'DDU-PRYJ', code: 'DDU-PRYJ', name: 'Pt. Deen Dayal Upadhyaya - Prayagraj', zone: 'North Central Railway (NCR)', lengthKm: 153, maxSpeed: 130 },
+  { id: 'BCT-ST', code: 'BCT-ST', name: 'Mumbai Central - Surat', zone: 'Western Railway (WR)', lengthKm: 263, maxSpeed: 130 },
+  { id: 'HWH-KGP', code: 'HWH-KGP', name: 'Howrah - Kharagpur (Triple Track)', zone: 'South Eastern Railway (SER)', lengthKm: 115, maxSpeed: 120 },
 ];
 
 export const CORRIDOR_WINDOWS = [
@@ -261,7 +261,7 @@ export const MOCK_USERS = [
     pin: '1234',
     passcode: 'CRIS@2026',
     avatar: 'SK',
-    badgeColor: 'bg-purple-600',
+    badgeColor: 'bg-rail-700',
     lastLogin: '2026-09-08 09:40'
   }
 ];

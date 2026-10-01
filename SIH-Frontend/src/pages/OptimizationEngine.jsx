@@ -153,7 +153,7 @@ export const OptimizationEngine = () => {
       setInputs(updatedInputs);
 
       addToast({
-        title: 'Optimization Complete — Blocks Proposed',
+        title: 'Optimization Complete - Blocks Proposed',
         message: `Generated ${result.scheduledBlocks?.length || 0} proposed block windows (${result.summary?.tasksScheduled || 0} tasks scheduled). Awaiting Field Controller sanction. Saved ${result.summary?.downtimeSavedHours || 0} hours downtime.`,
         type: 'success'
       });
@@ -486,7 +486,7 @@ export const OptimizationEngine = () => {
 
                         <h4 className="text-xs font-bold text-slate-800 line-clamp-1">{block.corridorName}</h4>
                         <div className="text-[11px] text-slate-500 font-mono mt-0.5">
-                          {block.date} • {block.startTime} – {block.endTime} ({block.durationHours} hrs)
+                          {block.date} • {block.startTime} - {block.endTime} ({block.durationHours} hrs)
                         </div>
 
                         {/* ML Predictive Tag */}
@@ -556,20 +556,20 @@ export const OptimizationEngine = () => {
       {activeTab === 'ml_intelligence' && (
         <div className="space-y-6 animate-in fade-in">
           {/* ML Overview KPI Strip */}
-          <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-rail-950 text-white rounded-xl shadow-elevated p-6 border border-indigo-900/60">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-indigo-800/50 mb-5">
+          <div className="bg-rail-950 text-white rounded-xl shadow-elevated p-6 border border-rail-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-rail-800 mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-indigo-600/30 border border-indigo-500/50 flex items-center justify-center text-indigo-300">
+                <div className="w-10 h-10 rounded-lg bg-rail-800 border border-rail-700 flex items-center justify-center text-amber-300">
                   <BrainCircuit className="w-6 h-6" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold font-mono flex items-center gap-2">
                     <span>ML PREDICTIVE OPTIMIZATION ENGINE</span>
-                    <span className="text-[10px] bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 px-2 py-0.5 rounded uppercase">
+                    <span className="text-[10px] bg-rail-800 text-slate-300 border border-rail-700 px-2 py-0.5 rounded uppercase">
                       Operational
                     </span>
                   </h3>
-                  <p className="text-xs text-indigo-200 mt-0.5">
+                  <p className="text-xs text-slate-300 mt-0.5">
                     Hybrid Gradient-Boosted Multi-Factor Regression • Overrun Risk Estimator • Spatial Compatibility Clustering
                   </p>
                 </div>
@@ -577,32 +577,32 @@ export const OptimizationEngine = () => {
 
               <div className="flex items-center gap-3">
                 <div className="text-right hidden sm:block">
-                  <div className="text-[10px] uppercase text-indigo-300 font-bold">Inference Confidence</div>
+                  <div className="text-[10px] uppercase text-slate-300 font-bold">Inference Confidence</div>
                   <div className="font-mono text-sm font-bold text-amber-300">94.6% Avg Accuracy</div>
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-              <div className="p-3 bg-slate-900/70 rounded-lg border border-indigo-800/40">
-                <div className="text-[10px] uppercase text-indigo-300 font-bold">Analyzed Backlog</div>
+              <div className="p-3 bg-slate-900/70 rounded-lg border border-slate-800">
+                <div className="text-[10px] uppercase text-slate-300 font-bold">Analyzed Backlog</div>
                 <div className="text-xl font-extrabold font-mono text-white mt-0.5">{mlInsights?.totalAnalyzedTasks || 128} Requests</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">TMS / TDMS / SMMS</div>
               </div>
 
-              <div className="p-3 bg-slate-900/70 rounded-lg border border-indigo-800/40">
+              <div className="p-3 bg-slate-900/70 rounded-lg border border-slate-800">
                 <div className="text-[10px] uppercase text-rose-300 font-bold">High Overrun Risk Tasks</div>
                 <div className="text-xl font-extrabold font-mono text-rose-400 mt-0.5">{mlData?.highRiskCount || 3} Tasks</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">Requires Buffer &gt; 30m</div>
               </div>
 
-              <div className="p-3 bg-slate-900/70 rounded-lg border border-indigo-800/40">
+              <div className="p-3 bg-slate-900/70 rounded-lg border border-slate-800">
                 <div className="text-[10px] uppercase text-emerald-300 font-bold">Predicted Downtime Cut</div>
                 <div className="text-xl font-extrabold font-mono text-emerald-300 mt-0.5">-{mlInsights?.predictedDowntimeReductionPercent || 41.8}%</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">Via Co-working Bundles</div>
               </div>
 
-              <div className="p-3 bg-slate-900/70 rounded-lg border border-indigo-800/40">
+              <div className="p-3 bg-slate-900/70 rounded-lg border border-slate-800">
                 <div className="text-[10px] uppercase text-amber-300 font-bold">Safety Buffers Added</div>
                 <div className="text-xl font-extrabold font-mono text-amber-300 mt-0.5">+{mlData?.totalBufferRecommendedMinutes || 195} min</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">Dynamic Risk Padding</div>
@@ -611,12 +611,12 @@ export const OptimizationEngine = () => {
           </div>
 
           {/* Official Railway ML Model Card & Evaluation Metrics */}
-          <div className="bg-white rounded-xl border border-indigo-200 shadow-card p-5 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-indigo-100">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-card p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-indigo-700" />
+                <ShieldCheck className="w-5 h-5 text-rail-800" />
                 <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
-                  Official Railway ML Model Card (v3.0) — Verified Evaluation Metrics
+                  Official Railway ML Model Card (v3.0) | Verified Evaluation Metrics
                 </h4>
               </div>
               <span className="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded">
@@ -723,19 +723,19 @@ export const OptimizationEngine = () => {
                     onClick={() => setNightShift(true)}
                     className={`py-1.5 rounded text-center font-semibold text-[11px] border flex items-center justify-center gap-1 transition-all ${
                       nightShift
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        ? 'bg-rail-900 text-white border-rail-900 shadow-sm'
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
                     <Moon className="w-3 h-3" />
-                    <span>Night (01:30–04:30)</span>
+                    <span>Night (01:30 - 04:30)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNightShift(false)}
                     className={`py-1.5 rounded text-center font-semibold text-[11px] border flex items-center justify-center gap-1 transition-all ${
                       !nightShift
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        ? 'bg-rail-900 text-white border-rail-900 shadow-sm'
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
@@ -932,7 +932,7 @@ export const OptimizationEngine = () => {
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-bold">Time Window</div>
-                <div className="font-mono font-bold text-slate-800 mt-0.5">{selectedBlock.startTime} – {selectedBlock.endTime}</div>
+                <div className="font-mono font-bold text-slate-800 mt-0.5">{selectedBlock.startTime} - {selectedBlock.endTime}</div>
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-bold">Duration</div>

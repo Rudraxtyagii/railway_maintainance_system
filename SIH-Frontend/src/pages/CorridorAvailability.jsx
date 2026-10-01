@@ -161,7 +161,7 @@ export const CorridorAvailability = () => {
                 </div>
                 <div>
                   <div className="text-xs font-bold text-slate-800">{win.line}</div>
-                  <div className="text-xs text-slate-500 font-mono mt-0.5">{win.startTime} – {win.endTime} IST</div>
+                  <div className="text-xs text-slate-500 font-mono mt-0.5">{win.startTime} - {win.endTime} IST</div>
                 </div>
                 <div className="text-[11px] text-slate-600 border-t border-emerald-100 pt-2 flex items-center justify-between">
                   <span>Headway Margin: <strong>15 mins</strong></span>
@@ -215,7 +215,7 @@ export const CorridorAvailability = () => {
                   <td className="p-2.5 font-medium text-slate-800">{tp.line}</td>
                   <td className="p-2.5 font-mono text-slate-700">{tp.departureTime}</td>
                   <td className="p-2.5 font-mono text-slate-700">
-                    {tp.sectionOccupancy?.entryTime} – {tp.sectionOccupancy?.exitTime}
+                    {tp.sectionOccupancy?.entryTime} - {tp.sectionOccupancy?.exitTime}
                   </td>
                   <td className="p-2.5 text-slate-700">{tp.speedKmph} km/h</td>
                   <td className="p-2.5">
@@ -261,7 +261,7 @@ export const CorridorAvailability = () => {
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Window Hours</div>
-                <div className="font-semibold text-slate-800 mt-1">{selectedWindow.startTime} – {selectedWindow.endTime}</div>
+                <div className="font-semibold text-slate-800 mt-1">{selectedWindow.startTime} - {selectedWindow.endTime}</div>
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Continuous Margin</div>

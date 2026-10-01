@@ -50,7 +50,7 @@ export const AICopilot = () => {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: `### 🤖 Namaste! I am RAIL-GPT, your AI Operational Block Copilot.
+      content: `### Namaste! I am RAIL-GPT, your AI Operational Block Copilot.
 
 I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Traction 25kV OHE)**, and **COA (Timetables)**.
 
@@ -657,7 +657,7 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
               <div>
                 <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider font-mono flex items-center gap-2">
                   <Train className="w-4 h-4 text-rail-900" />
-                  <span>NDLS – GZB High Density Corridor Train & Block Timeline</span>
+                  <span>NDLS - GZB High Density Corridor Train & Block Timeline</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Visual representation of passenger express paths vs coordinated multi-departmental block windows
@@ -688,17 +688,17 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
                 </div>
                 <div className="grid grid-cols-6 gap-2 h-12 items-center">
                   <div className="bg-slate-900 border border-slate-800 rounded p-1.5 text-[10px] text-slate-400 truncate">
-                    🚆 12401 Magadh Exp (01:10)
+                    12401 Magadh Exp (01:10)
                   </div>
                   <div className="bg-slate-900 border border-slate-800 rounded p-1.5 text-[10px] text-slate-400 truncate">
                     Clearance Gap (20m)
                   </div>
                   {/* Coordinated Mega Block across cols 3, 4, 5 */}
-                  <div className="col-span-3 bg-gradient-to-r from-emerald-900/90 via-rail-800 to-indigo-900/90 border-2 border-emerald-400 rounded-lg p-2 text-white shadow-lg flex items-center justify-between">
+                  <div className="col-span-3 bg-rail-900 border-2 border-emerald-400 rounded-lg p-2 text-white shadow-lg flex items-center justify-between">
                     <div>
                       <div className="font-bold text-xs text-amber-300 flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>INTEGRATED MEGA BLOCK (BUN-101) • 01:30 – 04:30</span>
+                        <span>INTEGRATED MEGA BLOCK (BUN-101) • 01:30 - 04:30</span>
                       </div>
                       <div className="text-[10px] text-emerald-200">
                         Civil Track Tamping (TSK-101) + 25kV OHE Tensioning (TSK-102) + S&T Signals (TSK-103)
@@ -709,7 +709,7 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
                     </span>
                   </div>
                   <div className="bg-slate-900 border border-slate-800 rounded p-1.5 text-[10px] text-emerald-400 truncate">
-                    🚆 14055 Brahmaputra (04:55)
+                    14055 Brahmaputra (04:55)
                   </div>
                 </div>
               </div>
@@ -725,7 +725,7 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
                     Freight Container (23:40)
                   </div>
                   <div className="bg-slate-900 border border-slate-800 rounded p-1.5 text-[10px] text-slate-400 truncate">
-                    🚆 12424 Rajdhani (00:45)
+                    12424 Rajdhani (00:45)
                   </div>
                   <div className="bg-slate-900/40 border border-dashed border-slate-800 rounded p-1.5 text-[10px] text-slate-500 text-center">
                     Timetable Margin
@@ -737,7 +737,7 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
                     Timetable Margin
                   </div>
                   <div className="bg-slate-900 border border-slate-800 rounded p-1.5 text-[10px] text-amber-300 font-bold truncate">
-                    🚆 22436 Vande Bharat (06:00)
+                    22436 Vande Bharat (06:00)
                   </div>
                 </div>
               </div>
@@ -751,9 +751,9 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
                 <div className="text-[10px] text-slate-600 mt-0.5">3 separate blocks compressed into 1 single window</div>
               </div>
 
-              <div className="p-3 bg-indigo-50 rounded-lg border border-indigo-200">
-                <div className="text-[10px] uppercase font-bold text-indigo-800">Vande Bharat 22436 Safeguard</div>
-                <div className="text-lg font-bold font-mono text-indigo-900 mt-0.5">0 min Delay</div>
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="text-[10px] uppercase font-bold text-slate-800">Vande Bharat 22436 Safeguard</div>
+                <div className="text-lg font-bold font-mono text-slate-900 mt-0.5">0 min Delay</div>
                 <div className="text-[10px] text-slate-600 mt-0.5">Block finishes 90 minutes before morning departure</div>
               </div>
 
@@ -805,10 +805,10 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
                   onChange={(e) => setSimCorridor(e.target.value)}
                   className="w-full p-2 bg-white border border-slate-300 rounded text-xs font-semibold"
                 >
-                  <option value="NDLS-GZB">New Delhi – Ghaziabad (NDLS-GZB)</option>
-                  <option value="DDU-PRYJ">Pandit Deen Dayal – Prayagraj (DDU-PRYJ)</option>
-                  <option value="BCT-ST">Mumbai Central – Surat (BCT-ST)</option>
-                  <option value="HWH-KGP">Howrah – Kharagpur (HWH-KGP)</option>
+                  <option value="NDLS-GZB">New Delhi - Ghaziabad (NDLS-GZB)</option>
+                  <option value="DDU-PRYJ">Pandit Deen Dayal - Prayagraj (DDU-PRYJ)</option>
+                  <option value="BCT-ST">Mumbai Central - Surat (BCT-ST)</option>
+                  <option value="HWH-KGP">Howrah - Kharagpur (HWH-KGP)</option>
                 </select>
               </div>
 
@@ -1143,7 +1143,7 @@ I am connected live to **TMS (Track P-Way)**, **SMMS (Signaling)**, **TDMS (Trac
               <button
                 onClick={handleRunFullVoicePipeline}
                 disabled={voiceLoading}
-                className="w-full py-2.5 bg-gradient-to-r from-rail-900 to-indigo-900 hover:from-rail-800 hover:to-indigo-800 text-white font-bold text-xs rounded-md shadow flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                className="w-full py-2.5 bg-rail-900 hover:bg-rail-850 text-white font-bold text-xs rounded-md shadow flex items-center justify-center gap-2 transition-all disabled:opacity-50"
               >
                 <Sparkles className={`w-4 h-4 text-amber-300 ${voiceLoading ? 'animate-spin' : ''}`} />
                 <span>{voiceLoading ? 'Executing Real-Time AI Pipeline...' : 'Run Full Real-Time AI Pipeline'}</span>

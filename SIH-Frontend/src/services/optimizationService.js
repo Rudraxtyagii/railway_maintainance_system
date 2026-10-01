@@ -15,7 +15,7 @@ export const optimizationService = {
       detectedConflicts: 12,
       bundleCandidates: 8,
       corridorsCovered: 4,
-      targetDateRange: '08 Sep 2026 – 15 Sep 2026'
+      targetDateRange: '08 Sep 2026 - 15 Sep 2026'
     };
   },
 

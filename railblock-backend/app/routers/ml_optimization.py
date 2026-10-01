@@ -307,8 +307,7 @@ def get_ml_insights(db: Session = Depends(get_db)):
                 "meanDowntimeSaved": "2.0 hours/block",
             },
         ],
-<<<<<<< HEAD
-        modelEngine="Hybrid Gradient-Boosted Decision Trees + Calibrated Classifier (v3.0)",
+        modelEngine="Dual-Model Hybrid: ST-GNN (PyG) + Fine-Tuned LLaMA-3-8B (LoRA)",
     )
 
 
@@ -329,9 +328,7 @@ def get_ml_model_card():
         "topFeatureImportances": pipeline.feature_importances_,
         "temporalLeakageGuarantees": "Strict chronological 80/20 train/test split. Zero future leakage.",
         "humanInTheLoopGovernance": "ML predictions are informational decision-support aids only; deterministic hard safety rules always dominate. Zero autonomous approvals permitted."
-=======
-        modelEngine="Dual-Model Hybrid: ST-GNN (PyG) + Fine-Tuned LLaMA-3-8B (LoRA)",
-    )
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -468,6 +465,5 @@ def get_stgnn_network_graph():
         "overallNetworkRiskPercent": live_eval.get("conflictRiskPercent", 14.2),
         "riskLevel": live_eval.get("riskLevel", "LOW"),
         "bottlenecks": live_eval.get("bottleneckStations", [])
->>>>>>> 2539317 (finalized)
     }
 

@@ -60,7 +60,7 @@ export const validationService = {
           blockId: 'BLK-2026-0910-03',
           blockCode: 'BLOCK B-203',
           corridor: 'BCT-ST',
-          time: '12:00 – 15:30',
+          time: '12:00 - 15:30',
           severity: 'Warning',
           problem: 'Slight Power Block Asynchrony',
           reason: 'TRD permits isolation at 12:00 while Engineering track crane enters block section at 12:15.',

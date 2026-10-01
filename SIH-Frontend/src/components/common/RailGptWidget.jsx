@@ -25,7 +25,7 @@ export const RailGptWidget = () => {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: `### 🤖 RAIL-GPT Copilot Active
+      content: `### RAIL-GPT Copilot Active
 I am your 24/7 AI Railway Block Planning Assistant.
 
 **Quick Prompts:**
@@ -80,7 +80,7 @@ I am your 24/7 AI Railway Block Planning Assistant.
         ...prev,
         {
           role: 'assistant',
-          content: `⚠️ Failed to reach AI service: ${err.message}`,
+          content: `Failed to reach AI service: ${err.message}`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
@@ -91,19 +91,19 @@ I am your 24/7 AI Railway Block Planning Assistant.
 
   return (
     <div className="fixed bottom-5 right-5 z-50 font-sans select-none">
-      {/* Floating Toggle Button */}
+      {/* Floating Toggle Button (Sleek Railway Operations Widget) */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-2.5 px-4 py-3 bg-gradient-to-r from-indigo-700 via-indigo-600 to-rail-900 hover:from-indigo-600 hover:to-rail-850 text-white rounded-full shadow-2xl transition-all duration-300 hover:scale-105 border border-indigo-400/40"
+          className="group relative flex items-center gap-2.5 px-3.5 py-2.5 bg-rail-900 hover:bg-rail-850 text-white rounded-lg shadow-elevated border border-rail-700 transition-all"
           title="Open RAIL-GPT Copilot Assistant"
         >
           <div className="relative">
             <Bot className="w-5 h-5 text-amber-300" />
-            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400"></span>
           </div>
           <span className="text-xs font-bold font-mono tracking-tight">Ask RAIL-GPT</span>
-          <span className="bg-amber-400 text-slate-950 font-extrabold text-[9px] px-1.5 py-0.2 rounded uppercase">
+          <span className="bg-amber-400 text-slate-950 font-extrabold text-[9px] px-1.5 py-0.5 rounded uppercase">
             AI
           </span>
         </button>
@@ -112,14 +112,14 @@ I am your 24/7 AI Railway Block Planning Assistant.
       {/* Floating Chat Modal / Drawer */}
       {isOpen && (
         <div
-          className={`bg-white rounded-2xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden transition-all duration-300 animate-in fade-in zoom-in-95 ${
+          className={`bg-white rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden transition-all duration-300 animate-in fade-in zoom-in-95 ${
             isExpanded ? 'w-[680px] h-[720px]' : 'w-[390px] h-[540px]'
           }`}
         >
           {/* Header */}
-          <div className="p-3.5 bg-gradient-to-r from-rail-950 to-indigo-950 text-white flex items-center justify-between border-b border-indigo-900">
+          <div className="p-3.5 bg-rail-950 text-white flex items-center justify-between border-b border-rail-800">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-amber-300">
+              <div className="w-8 h-8 rounded-lg bg-rail-800 border border-rail-700 flex items-center justify-center text-amber-300">
                 <Bot className="w-4 h-4" />
               </div>
               <div>
@@ -127,7 +127,7 @@ I am your 24/7 AI Railway Block Planning Assistant.
                   <span>RAIL-GPT COPILOT</span>
                   <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
                 </div>
-                <div className="text-[10px] text-indigo-200">G&SR & Timetable AI Assistant</div>
+                <div className="text-[10px] text-slate-300">G&SR & Timetable AI Assistant</div>
               </div>
             </div>
 
@@ -204,7 +204,7 @@ I am your 24/7 AI Railway Block Planning Assistant.
                               handleSend(act.text);
                             }
                           }}
-                          className="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-semibold transition-colors flex items-center gap-1"
+                          className="px-2 py-0.5 rounded bg-rail-50 hover:bg-rail-100 text-rail-900 border border-rail-200 text-[10px] font-semibold transition-colors flex items-center gap-1"
                         >
                           <span>{act.label}</span>
                           <ArrowRight className="w-2.5 h-2.5" />
@@ -219,7 +219,7 @@ I am your 24/7 AI Railway Block Planning Assistant.
                 </div>
 
                 {m.role === 'user' && (
-                  <div className="w-6 h-6 rounded bg-indigo-700 text-white flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-mono font-bold">
+                  <div className="w-6 h-6 rounded bg-rail-800 text-white flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-mono font-bold">
                     {user?.avatar || 'OP'}
                   </div>
                 )}
@@ -232,7 +232,7 @@ I am your 24/7 AI Railway Block Planning Assistant.
                   IR
                 </div>
                 <div className="bg-white p-2.5 rounded-lg border border-slate-200 flex items-center gap-1.5">
-                  <Sparkles className="w-3 h-3 text-indigo-600 animate-pulse" />
+                  <Sparkles className="w-3 h-3 text-ir-saffron animate-pulse" />
                   <span>Thinking...</span>
                 </div>
               </div>
@@ -252,7 +252,7 @@ I am your 24/7 AI Railway Block Planning Assistant.
               <button
                 key={pIdx}
                 onClick={() => handleSend(p)}
-                className="px-2 py-0.5 rounded bg-slate-100 hover:bg-indigo-50 hover:text-indigo-800 text-slate-700 border border-slate-200 whitespace-nowrap text-[10px] font-medium transition-colors shrink-0"
+                className="px-2 py-0.5 rounded bg-slate-100 hover:bg-rail-100 hover:text-rail-950 text-slate-700 border border-slate-200 whitespace-nowrap text-[10px] font-medium transition-colors shrink-0"
               >
                 {p}
               </button>
@@ -272,12 +272,12 @@ I am your 24/7 AI Railway Block Planning Assistant.
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
               placeholder="Ask RAIL-GPT..."
-              className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-1 focus:ring-indigo-600"
+              className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-1 focus:ring-rail-700"
             />
             <button
               type="submit"
               disabled={loading || !inputQuery.trim()}
-              className="p-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md transition-colors disabled:opacity-50"
+              className="p-2 bg-rail-900 hover:bg-rail-800 text-white rounded-md transition-colors disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
             </button>

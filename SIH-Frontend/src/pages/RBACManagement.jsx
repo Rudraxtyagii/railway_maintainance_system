@@ -225,7 +225,7 @@ export const RBACManagement = () => {
       case 'TRD_ENGINEER':
         return { label: 'TRD Engineer (DEE/TRD)', bg: 'bg-amber-100 text-amber-900 border-amber-300' };
       case 'FIELD_CONTROLLER':
-        return { label: 'Field Controller / SM', bg: 'bg-purple-100 text-purple-800 border-purple-300' };
+        return { label: 'Field Controller / SM', bg: 'bg-teal-100 text-teal-800 border-teal-300' };
       default:
         return { label: role, bg: 'bg-slate-100 text-slate-700 border-slate-300' };
     }
@@ -248,7 +248,7 @@ export const RBACManagement = () => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                <span className="px-2.5 py-0.5 rounded text-xs font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30">
                   AUTHENTICATED SESSION: {currentRole}
                 </span>
                 <span className="text-xs text-slate-400 font-mono">
@@ -256,7 +256,7 @@ export const RBACManagement = () => {
                 </span>
               </div>
               <h2 className="text-lg font-bold text-white mt-1">
-                {user?.name} — <span className="text-slate-300 font-normal">{user?.designation}</span>
+                {user?.name} | <span className="text-slate-300 font-normal">{user?.designation}</span>
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
                 Department: <span className="text-slate-200 font-medium">{user?.department}</span> • Email: <span className="text-slate-300 font-mono">{user?.email}</span>
@@ -268,7 +268,7 @@ export const RBACManagement = () => {
             <div className="px-3.5 py-2 rounded-lg bg-rail-800/90 border border-rail-700 text-xs">
               <span className="text-slate-400 block text-[10px] uppercase font-mono">Security Authority Level</span>
               <span className="text-emerald-400 font-bold font-mono">
-                {isPlannerAdmin ? 'LEVEL 5 — FULL OPERATING CONTROLLER' : isTrdEngineer ? 'LEVEL 3+ — TRD 25kV PTW SIGNATORY' : 'LEVEL 3 — DEPARTMENTAL ISOLATION'}
+                {isPlannerAdmin ? 'LEVEL 5 | FULL OPERATING CONTROLLER' : isTrdEngineer ? 'LEVEL 3+ | TRD 25kV PTW SIGNATORY' : 'LEVEL 3 | DEPARTMENTAL ISOLATION'}
               </span>
             </div>
           </div>
@@ -367,12 +367,12 @@ export const RBACManagement = () => {
                     {/* Admin */}
                     <td className="py-3 px-3 text-center">
                       {row.PLANNER_ADMIN.status === 'FULL' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           {row.PLANNER_ADMIN.label}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] text-slate-400 bg-slate-50">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-slate-400 bg-slate-50">
                           <XCircle className="w-3 h-3" /> {row.PLANNER_ADMIN.label}
                         </span>
                       )}
@@ -381,19 +381,19 @@ export const RBACManagement = () => {
                     {/* Civil */}
                     <td className="py-3 px-3 text-center">
                       {row.DEPT_ENGINEER.status === 'FULL' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
                           <CheckCircle2 className="w-3 h-3" /> {row.DEPT_ENGINEER.label}
                         </span>
                       ) : row.DEPT_ENGINEER.status === 'LIMITED' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800">
                           <AlertTriangle className="w-3 h-3 text-sky-600" /> {row.DEPT_ENGINEER.label}
                         </span>
                       ) : row.DEPT_ENGINEER.status === 'READ_ONLY' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
                           {row.DEPT_ENGINEER.label}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] text-slate-400 bg-slate-50">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-slate-400 bg-slate-50">
                           <XCircle className="w-3 h-3" /> {row.DEPT_ENGINEER.label}
                         </span>
                       )}
@@ -402,19 +402,19 @@ export const RBACManagement = () => {
                     {/* S&T */}
                     <td className="py-3 px-3 text-center">
                       {row.SNT_OFFICER.status === 'FULL' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
                           <CheckCircle2 className="w-3 h-3" /> {row.SNT_OFFICER.label}
                         </span>
                       ) : row.SNT_OFFICER.status === 'LIMITED' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
                           <AlertTriangle className="w-3 h-3 text-emerald-700" /> {row.SNT_OFFICER.label}
                         </span>
                       ) : row.SNT_OFFICER.status === 'READ_ONLY' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
                           {row.SNT_OFFICER.label}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] text-slate-400 bg-slate-50">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-slate-400 bg-slate-50">
                           <XCircle className="w-3 h-3" /> {row.SNT_OFFICER.label}
                         </span>
                       )}
@@ -423,19 +423,19 @@ export const RBACManagement = () => {
                     {/* TRD */}
                     <td className="py-3 px-3 text-center">
                       {row.TRD_ENGINEER.status === 'FULL' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                           <Zap className="w-3 h-3 text-amber-600" /> {row.TRD_ENGINEER.label}
                         </span>
                       ) : row.TRD_ENGINEER.status === 'LIMITED' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800">
                           <AlertTriangle className="w-3 h-3 text-amber-600" /> {row.TRD_ENGINEER.label}
                         </span>
                       ) : row.TRD_ENGINEER.status === 'READ_ONLY' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
                           {row.TRD_ENGINEER.label}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] text-slate-400 bg-slate-50">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-slate-400 bg-slate-50">
                           <XCircle className="w-3 h-3" /> {row.TRD_ENGINEER.label}
                         </span>
                       )}
@@ -444,19 +444,19 @@ export const RBACManagement = () => {
                     {/* Field Controller */}
                     <td className="py-3 px-3 text-center">
                       {row.FIELD_CONTROLLER.status === 'FULL' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">
-                          <CheckCircle2 className="w-3 h-3 text-purple-600" /> {row.FIELD_CONTROLLER.label}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800">
+                          <CheckCircle2 className="w-3 h-3 text-teal-600" /> {row.FIELD_CONTROLLER.label}
                         </span>
                       ) : row.FIELD_CONTROLLER.status === 'LIMITED' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-800">
-                          <AlertTriangle className="w-3 h-3 text-purple-600" /> {row.FIELD_CONTROLLER.label}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-800">
+                          <AlertTriangle className="w-3 h-3 text-teal-600" /> {row.FIELD_CONTROLLER.label}
                         </span>
                       ) : row.FIELD_CONTROLLER.status === 'READ_ONLY' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
                           {row.FIELD_CONTROLLER.label}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] text-slate-400 bg-slate-50">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-slate-400 bg-slate-50">
                           <XCircle className="w-3 h-3" /> {row.FIELD_CONTROLLER.label}
                         </span>
                       )}
@@ -522,12 +522,12 @@ export const RBACManagement = () => {
                       </span>
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${roleBadge.bg}`}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${roleBadge.bg}`}
                         >
                           {u.role}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                             isActive
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-rose-100 text-rose-800'
@@ -671,7 +671,7 @@ export const RBACManagement = () => {
                       <span className="font-mono font-bold text-slate-900 px-1.5 py-0.5 bg-slate-100 rounded text-[10px]">
                         {log.id}
                       </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold text-white ${
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold text-white ${
                         log.action?.includes('AUTHORIZED') || log.action?.includes('PROVISION') ? 'bg-emerald-600' : 'bg-rail-900'
                       }`}>
                         {log.action}
@@ -807,11 +807,11 @@ export const RBACManagement = () => {
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rail-800 focus:bg-white"
                 >
-                  <option value="PLANNER_ADMIN">PLANNER_ADMIN — Sr. DOM / Chief Traffic Planning Admin</option>
-                  <option value="DEPT_ENGINEER">DEPT_ENGINEER — Divisional Civil Engineer (Sr. DEN / P-Way)</option>
-                  <option value="SNT_OFFICER">SNT_OFFICER — Signaling & Telecom Engineer (Sr. DSTE)</option>
-                  <option value="TRD_ENGINEER">TRD_ENGINEER — Traction Distribution Engineer (DEE TRD)</option>
-                  <option value="FIELD_CONTROLLER">FIELD_CONTROLLER — Section Controller / Station Master</option>
+                  <option value="PLANNER_ADMIN">PLANNER_ADMIN - Sr. DOM / Chief Traffic Planning Admin</option>
+                  <option value="DEPT_ENGINEER">DEPT_ENGINEER - Divisional Civil Engineer (Sr. DEN / P-Way)</option>
+                  <option value="SNT_OFFICER">SNT_OFFICER - Signaling & Telecom Engineer (Sr. DSTE)</option>
+                  <option value="TRD_ENGINEER">TRD_ENGINEER - Traction Distribution Engineer (DEE TRD)</option>
+                  <option value="FIELD_CONTROLLER">FIELD_CONTROLLER - Section Controller / Station Master</option>
                 </select>
               </div>
 

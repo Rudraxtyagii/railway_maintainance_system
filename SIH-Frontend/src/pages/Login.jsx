@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Train, LockKeyhole, Mail, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -200,8 +200,19 @@ export const Login = () => {
       </div>
 
       {/* Bottom info */}
-      <div className="p-3 text-center text-xs text-slate-500">
-        Smart India Hackathon 2024/2026 • Problem Statement 26027 • Ministry of Railways
+      <div className="p-4 text-center text-xs text-slate-400 space-y-1.5">
+        <div>Smart India Hackathon 2024/2026 • Problem Statement 26027 • Ministry of Railways</div>
+        <div className="flex items-center justify-center gap-3 text-[11px] text-slate-400">
+          <Link to="/privacy-policy" className="hover:text-ir-saffron transition-colors">
+            Privacy Policy
+          </Link>
+          <span>•</span>
+          <Link to="/terms-and-conditions" className="hover:text-ir-saffron transition-colors">
+            Terms of Service
+          </Link>
+          <span>•</span>
+          <span className="font-mono text-amber-300">railblock.cris.in</span>
+        </div>
       </div>
     </div>
   );

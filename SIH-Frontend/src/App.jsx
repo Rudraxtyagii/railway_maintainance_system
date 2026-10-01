@@ -24,6 +24,9 @@ import { Notifications } from './pages/Notifications';
 import { Profile } from './pages/Profile';
 import { Settings } from './pages/Settings';
 import { RBACManagement } from './pages/RBACManagement';
+import { PrivacyPolicy } from './pages/PrivacyPolicy';
+import { TermsAndConditions } from './pages/TermsAndConditions';
+import { Lock } from 'lucide-react';
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth();
@@ -43,12 +46,12 @@ function RoleProtectedRoute({ children }) {
 
   if (!canAccessRoute(location.pathname)) {
     return (
-      <div className="p-8 max-w-2xl mx-auto my-12 bg-white rounded-2xl border-2 border-red-200 shadow-xl text-center space-y-4">
-        <div className="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-2xl font-bold">
-          🔒
+      <div className="p-8 max-w-2xl mx-auto my-12 bg-white rounded-xl border border-red-200 shadow-xl text-center space-y-4">
+        <div className="w-14 h-14 rounded-xl bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl font-bold">
+          <Lock className="w-7 h-7 text-red-600" />
         </div>
         <div className="space-y-1">
-          <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-red-100 text-red-700">
+          <span className="px-3 py-1 rounded-md text-xs font-mono font-bold bg-red-100 text-red-700 border border-red-200">
             G&SR ADMINISTRATIVE BOUNDARY RESTRICTION
           </span>
           <h2 className="text-xl font-bold text-slate-900 mt-2">
@@ -93,6 +96,12 @@ export function App() {
             {/* Landing Page is strictly the Login Page */}
             <Route path="/" element={<Login />} />
             <Route path="/login" element={<Login />} />
+
+            {/* Public Compliance & Operational Directives */}
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+            <Route path="/terms" element={<TermsAndConditions />} />
 
             {/* Main Application Shell (Protected by Auth) */}
             <Route

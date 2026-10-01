@@ -16,7 +16,8 @@ import {
   Zap,
   TrendingDown,
   Activity,
-  Bot
+  Bot,
+  X
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -313,7 +314,7 @@ export const Dashboard = () => {
       {/* Admin DB Reset Confirmation Modal */}
       <ConfirmDialog
         isOpen={isResetConfirmOpen}
-        title="⚠️ Reset Railway Operational Database?"
+        title="Reset Railway Operational Database?"
         message="This action will permanently purge all block requests, conflict analyses, and generated schedules from PostgreSQL. Are you sure you want to initialize the database to a clean state?"
         confirmLabel={resetting ? "Purging Queues..." : "Yes, Reset Database"}
         cancelLabel="Cancel"
@@ -324,7 +325,7 @@ export const Dashboard = () => {
 
       {/* Real-Time Request Reflection Flash Alert */}
       {realtimeAlert && (
-        <div className="bg-gradient-to-r from-emerald-950/90 via-rail-900 to-emerald-950/90 border-2 border-emerald-500/60 rounded-xl p-4 text-white shadow-xl shadow-emerald-950/40 animate-pulse flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-rail-950 border-2 border-emerald-500/60 rounded-xl p-4 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-3 w-3 relative">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -356,9 +357,10 @@ export const Dashboard = () => {
             </button>
             <button
               onClick={() => setRealtimeAlert(null)}
-              className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs"
+              className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs flex items-center justify-center"
+              title="Dismiss alert"
             >
-              ✕
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -472,19 +474,19 @@ export const Dashboard = () => {
       )}
 
       {/* AI & ML Innovation Command Banner */}
-      <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-rail-950 text-white rounded-xl border border-indigo-800/60 shadow-elevated p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-rail-950 text-white rounded-xl border border-rail-800 shadow-elevated p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-indigo-600/30 border border-indigo-400/50 flex items-center justify-center text-amber-300 shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-rail-800 border border-rail-700 flex items-center justify-center text-amber-300 shrink-0">
             <Bot className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono font-bold text-sm text-white">RAIL-GPT & AI Digital Twin Hub</span>
-              <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px] font-mono font-bold px-1.5 py-0.2 rounded uppercase">
+              <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded uppercase">
                 Active
               </span>
             </div>
-            <p className="text-xs text-indigo-200 mt-0.5">
+            <p className="text-xs text-slate-300 mt-0.5">
               Conversational operational guidance (G&SR rules), "What-If" scenario digital twin, and voice memo NLP ingestion.
             </p>
           </div>

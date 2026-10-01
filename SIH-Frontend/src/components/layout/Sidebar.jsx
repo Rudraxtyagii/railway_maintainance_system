@@ -260,7 +260,7 @@ export const Sidebar = () => {
       {/* Confirmation Dialog for DB Reset */}
       <ConfirmDialog
         isOpen={isResetConfirmOpen}
-        title="⚠️ Reset Operational Database to Clean State?"
+        title="Reset Operational Database to Clean State?"
         message="This action will permanently purge all block requests, conflict analyses, and generated schedules from PostgreSQL. Foundational personnel, corridors, and RAG knowledge manuals will remain intact."
         confirmLabel={resetting ? "Purging Queues..." : "Yes, Purge Database"}
         cancelLabel="Cancel"

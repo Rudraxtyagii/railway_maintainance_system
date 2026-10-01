@@ -37,10 +37,10 @@ export const aiCopilotService = {
 
       return {
         role: 'assistant',
-        content: `### 🚄 Grounded Analysis: New Delhi – Ghaziabad Corridor (NDLS-GZB)
+        content: `### Grounded Analysis: New Delhi - Ghaziabad Corridor (NDLS-GZB)
 
 • **Corridor Density:** High Density Network (HDN-1), 4 Lines (UP Main, UP Slow, DN Main, DN Slow).
-• **Available Window:** \`01:30 – 04:30 hrs\` (Night non-suburban gap).
+• **Available Window:** \`01:30 - 04:30 hrs\` (Night non-suburban gap).
 • **Active Clashes:** 2 pending tasks detected between UP Main tamping and 25kV OHE wire tensioning.
 • **AI Recommendation:** Execute **Shadow Bundle BUN-101**. Merging Civil, S&T, and TRD requests will reduce corridor closure from **7.5 hours down to 3.0 hours** (saving 4.5 hours of downtime with 0% impact on Vande Bharat 22436).`,
         timestamp: new Date().toISOString(),
@@ -76,7 +76,7 @@ export const aiCopilotService = {
     if (q.includes('g&sr') || q.includes('safety') || q.includes('power') || q.includes('ohe') || q.includes('25kv') || q.includes('ptw')) {
       return {
         role: 'assistant',
-        content: `### ⚡ G&SR & Traction Safety Directive (Chapter XVII & ACTM Vol II)
+        content: `### G&SR & Traction Safety Directive (Chapter XVII & ACTM Vol II)
 
 1. **Permit to Work (PTW):** Under G&SR Rule 17.03, no personnel or machine shall foul within **2.0 meters of 25kV live OHE conductors** until an official PTW is issued by the Traction Power Controller (TPC).
 2. **Earthing Sequence (G&SR 17.05):** Discharge rods must be clamped on both UP and DN bounds of the work section (max 1000m separation).
@@ -110,7 +110,7 @@ export const aiCopilotService = {
 
     return {
       role: 'assistant',
-      content: `### 🤖 RAIL-GPT Grounded Operational Intelligence
+      content: `### RAIL-GPT Grounded Operational Intelligence
 
 I have evaluated your query against live Indian Railways database state and verified regulatory rulebooks.
 
@@ -168,7 +168,7 @@ I have evaluated your query against live Indian Railways database state and veri
     return {
       blockCode,
       corridor: 'NDLS-GZB',
-      summaryRationale: 'Selected optimal 01:30–04:30 night window combining Civil, Electrical, and Signaling requests to eliminate 4.5 hours of redundant daytime track closures with zero passenger train punctuality loss.',
+      summaryRationale: 'Selected optimal 01:30-04:30 night window combining Civil, Electrical, and Signaling requests to eliminate 4.5 hours of redundant daytime track closures with zero passenger train punctuality loss.',
       safetyProof: 'Statutory 15-minute COA clearance buffer and G&SR 17.03 PTW guidelines strictly verified with 0 timetable conflicts.',
       factors: [
         {
@@ -189,7 +189,7 @@ I have evaluated your query against live Indian Railways database state and veri
           category: 'Train Timetable Non-Intrusion',
           score: '100%',
           weight: '25%',
-          description: 'Window 01:30–04:30 occupies non-suburban night gap; 14055 Brahmaputra Mail arrives at 04:55 (25 min safety margin). Vande Bharat 22436 departs at 06:00.',
+          description: 'Window 01:30-04:30 occupies non-suburban night gap; 14055 Brahmaputra Mail arrives at 04:55 (25 min safety margin). Vande Bharat 22436 departs at 06:00.',
           status: 'SAFEGUARDED'
         },
         {
@@ -201,8 +201,8 @@ I have evaluated your query against live Indian Railways database state and veri
         }
       ],
       alternativesConsidered: [
-        { window: '10:00 – 13:00 (Day Slot)', rejectedReason: 'Would cause 48-minute detention to 22436 Vande Bharat Express and 6 suburban EMU locals.' },
-        { window: '22:00 – 01:00 (Evening Slot)', rejectedReason: 'Clashes with prime freight container rake path on HDN-1 trunk route.' }
+        { window: '10:00 - 13:00 (Day Slot)', rejectedReason: 'Would cause 48-minute detention to 22436 Vande Bharat Express and 6 suburban EMU locals.' },
+        { window: '22:00 - 01:00 (Evening Slot)', rejectedReason: 'Clashes with prime freight container rake path on HDN-1 trunk route.' }
       ]
     };
   },
@@ -232,8 +232,8 @@ I have evaluated your query against live Indian Railways database state and veri
       ],
       freightHoldingMinutes: 35,
       overrunProbabilityPercent: 24.0,
-      aiRecommendation: `Recommend shifting non-critical Civil packing to secondary night slot (02:00–04:00) and authorizing 25kV de-energization only after 14055 Brahmaputra Mail clears Ghaziabad.`,
-      suggestedMitigationWindow: '02:00 – 04:30 hrs (Night Non-Suburban)',
+      aiRecommendation: `Recommend shifting non-critical Civil packing to secondary night slot (02:00-04:00) and authorizing 25kV de-energization only after 14055 Brahmaputra Mail clears Ghaziabad.`,
+      suggestedMitigationWindow: '02:00 - 04:30 hrs (Night Non-Suburban)',
       safetyBufferAdjustmentMinutes: 15
     };
   },

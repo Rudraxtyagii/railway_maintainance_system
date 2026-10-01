@@ -119,7 +119,7 @@ export const PriorityScoring = () => {
     <div className="space-y-6">
       <PageHeader
         title="Priority Scoring & Ranking Engine"
-        subtitle="Authoritative CSP maintenance urgency ordering calculated deterministically from operational facts: Subtype Base Criticality (10–40), Defect Severity (5–30), Traffic Impact (0–20), Asset Condition (2–15), Overdue Backlog (0–20), and HDN Corridor Density (0–5), with an Emergency Floor of 95."
+        subtitle="Authoritative CSP maintenance urgency ordering calculated deterministically from operational facts: Subtype Base Criticality (10-40), Defect Severity (5-30), Traffic Impact (0-20), Asset Condition (2-15), Overdue Backlog (0-20), and HDN Corridor Density (0-5), with an Emergency Floor of 95."
         badge="Authoritative Engine v3.0 (Deterministic)"
       />
 
@@ -195,7 +195,7 @@ export const PriorityScoring = () => {
           </div>
         </div>
         <div className="px-3 py-1.5 rounded bg-rail-950 border border-rail-800 font-mono text-amber-300 font-bold text-xs shrink-0">
-          Deterministic 0–100 Order
+          Deterministic 0-100 Order
         </div>
       </div>
 

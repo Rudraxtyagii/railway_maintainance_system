@@ -62,7 +62,7 @@ export function getTodayDateString() {
  * Guaranteed ZERO date shifting across any browser or timezone.
  */
 export function formatDateDisplay(dateInput, format = 'short') {
-  if (!dateInput) return '—';
+  if (!dateInput) return '-';
   const { year, month, day } = parseDateParts(dateInput);
   if (!year || !month || !day) return String(dateInput);
 
@@ -78,7 +78,7 @@ export function formatDateDisplay(dateInput, format = 'short') {
  * Output: '15 Sep 2026, 14:32 IST'
  */
 export function formatDateTimeIST(isoStr) {
-  if (!isoStr) return '—';
+  if (!isoStr) return '-';
   try {
     const clean = String(isoStr).replace('Z', '+00:00');
     const dt = new Date(clean);
@@ -106,7 +106,7 @@ export function formatDateTimeIST(isoStr) {
  * Formats time from ISO string to 'HH:mm IST'.
  */
 export function formatTimeIST(isoStr) {
-  if (!isoStr) return '—';
+  if (!isoStr) return '-';
   try {
     const clean = String(isoStr).replace('Z', '+00:00');
     const dt = new Date(clean);

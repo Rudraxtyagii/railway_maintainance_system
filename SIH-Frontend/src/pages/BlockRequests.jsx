@@ -57,18 +57,8 @@ export const BlockRequests = () => {
   // Form State (Operational Facts Only - No Priority Selector)
   const initialForm = {
     department: DEPARTMENTS.ENGINEERING,
-<<<<<<< HEAD
-    maintenanceType: 'TRACK',
-    maintenanceSubtype: 'BCM_DEEP_SCREENING',
-    defectType: 'Ballast Cleaning Machine (BCM) Deep Screening',
-    description: 'Track geometry restoration and ballast deep screening.',
-    zone: 'NR',
-    division: 'Delhi',
-=======
     defectType: DEPARTMENT_DEFECTS.Engineering[0],
     description: WORK_SCOPE_PRESETS[0].value,
-    location: CORRIDOR_LOCATIONS['NDLS-GZB'][0],
->>>>>>> 2539317 (finalized)
     corridor: 'NDLS-GZB',
     section: 'NDLS-GZB',
     station: 'NDLS',
@@ -88,8 +78,7 @@ export const BlockRequests = () => {
   };
   const [formData, setFormData] = useState(initialForm);
 
-<<<<<<< HEAD
-=======
+
   // Dual-Model Hybrid AI State (ST-GNN + Fine-Tuned LLaMA-3-8B)
   const [dualModelEval, setDualModelEval] = useState(null);
   const [evaluatingDualModel, setEvaluatingDualModel] = useState(false);
@@ -208,8 +197,6 @@ export const BlockRequests = () => {
     formData.requiresTrafficBlock,
     activeDepartmentName
   ]);
-
->>>>>>> 2539317 (finalized)
 
   const loadData = async () => {
     try {
@@ -448,8 +435,9 @@ export const BlockRequests = () => {
           <div className="font-medium text-slate-700 flex items-center gap-1.5">
             <span>{formatDateDisplay(row.requestedDate || row.preferredDate)}</span>
             {row.hasConflicts && (
-              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                ⚠ CONFLICT
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-0.5">
+                <AlertTriangle className="w-2.5 h-2.5 text-rose-700" />
+                <span>CONFLICT</span>
               </span>
             )}
           </div>
@@ -671,76 +659,8 @@ export const BlockRequests = () => {
           </div>
 
           <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
-<<<<<<< HEAD
-            {/* Maintenance Taxonomy Selector Banner */}
-            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-rail-800" />
-                <div>
-                  <div className="font-bold text-slate-800">
-                    {formData.defectType || 'Track Maintenance'}
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-mono">
-                    Taxonomy Subtype: {formData.maintenanceSubtype} ({formData.maintenanceType})
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsTaxonomyOpen(true)}
-                className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-rail-900 rounded-md font-semibold text-xs shadow-xs transition-all flex items-center gap-1.5"
-              >
-                <span>Browse Railway Taxonomy</span>
-                <ArrowRight className="w-3 h-3 text-rail-700" />
-              </button>
-            </div>
-
-            {/* Dependent Location Hierarchy */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Railway Zone
-                </label>
-                <select
-                  value={formData.zone || 'NR'}
-                  onChange={(e) => {
-                    const zone = e.target.value;
-                    const div = zone === 'NR' ? 'Delhi' : zone === 'NCR' ? 'Prayagraj' : zone === 'WR' ? 'Mumbai Central' : 'Kharagpur';
-                    const corr = zone === 'NR' ? 'NDLS-GZB' : zone === 'NCR' ? 'DDU-PRYJ' : zone === 'WR' ? 'BCT-ST' : 'HWH-KGP';
-                    setFormData({
-                      ...formData,
-                      zone,
-                      division: div,
-                      corridor: corr,
-                      section: corr,
-                      location: `${zone}/${div}/${corr} - Km 12/4-14/8 (${formData.trackAsset || 'UP Main Line'})`
-                    });
-                  }}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  <option value="NR">NR - Northern Railway</option>
-                  <option value="NCR">NCR - North Central Railway</option>
-                  <option value="WR">WR - Western Railway</option>
-                  <option value="SER">SER - South Eastern Railway</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Division
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={formData.division || 'Delhi'}
-                  className="w-full p-2 bg-slate-100 border border-slate-200 rounded-md text-slate-600 font-medium"
-                />
-              </div>
-
-=======
             {/* ROW 1: Corridor, Defect Type (Dropdown), Location (Dropdown) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
->>>>>>> 2539317 (finalized)
               <div>
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1 flex items-center justify-between">
                   <span>Corridor Section *</span>
@@ -748,21 +668,8 @@ export const BlockRequests = () => {
                 </label>
                 <select
                   value={formData.corridor}
-<<<<<<< HEAD
-                  onChange={(e) => {
-                    const corr = e.target.value;
-                    setFormData({
-                      ...formData,
-                      corridor: corr,
-                      section: corr,
-                      location: `${formData.zone || 'NR'}/${formData.division || 'Delhi'}/${corr} - Km 12/4-14/8 (${formData.trackAsset || 'UP Main Line'})`
-                    });
-                  }}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-=======
                   onChange={(e) => handleCorridorChange(e.target.value)}
                   className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-medium text-slate-800"
->>>>>>> 2539317 (finalized)
                 >
                   {CORRIDORS.map(c => (
                     <option key={c.id} value={c.id}>{c.id} - {c.name}</option>
@@ -771,30 +678,6 @@ export const BlockRequests = () => {
               </div>
 
               <div>
-<<<<<<< HEAD
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Track / Asset Line *
-                </label>
-                <select
-                  value={formData.trackAsset || 'UP Main Line'}
-                  onChange={(e) => {
-                    const track = e.target.value;
-                    setFormData({
-                      ...formData,
-                      trackAsset: track,
-                      location: `${formData.zone || 'NR'}/${formData.division || 'Delhi'}/${formData.corridor} - ${track}`
-                    });
-                  }}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  <option value="UP Main Line">UP Main Line</option>
-                  <option value="DN Main Line">DN Main Line</option>
-                  <option value="Line 3 Loop">Line 3 Loop</option>
-                  <option value="Yard Siding">Yard Siding</option>
-                  <option value="OHE Cantilever Cant-14">OHE Cantilever Cant-14</option>
-                  <option value="Point Machine 112A">Point Machine 112A</option>
-                </select>
-=======
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1 flex items-center justify-between">
                   <span>Defect / Maintenance Type *</span>
                   <span className="text-[10px] text-emerald-700 font-mono font-normal">CRIS Standard</span>
@@ -819,23 +702,8 @@ export const BlockRequests = () => {
                     className="mt-1.5 w-full p-2 bg-white border border-amber-300 rounded-md focus:ring-1 focus:ring-rail-700"
                   />
                 )}
->>>>>>> 2539317 (finalized)
               </div>
-            </div>
 
-<<<<<<< HEAD
-            <div>
-              <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Resolved Physical Location String (Authoritative SSOT) *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.location}
-                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono text-xs"
-              />
-=======
               <div>
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1 flex items-center justify-between">
                   <span>Location (Km / Track / Station) *</span>
@@ -862,7 +730,6 @@ export const BlockRequests = () => {
                   />
                 )}
               </div>
->>>>>>> 2539317 (finalized)
             </div>
 
             {/* ROW 2: Machinery & Scope Package Dropdown + Auto-filled Scope */}
@@ -936,12 +803,6 @@ export const BlockRequests = () => {
                 </label>
                 <select
                   value={formData.preferredWindow}
-<<<<<<< HEAD
-                  onChange={(e) => setFormData({ ...formData, preferredWindow: e.target.value })}
-                  placeholder="01:30 - 04:30"
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono"
-                />
-=======
                   onChange={(e) => handleWindowChange(e.target.value)}
                   className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-medium"
                 >
@@ -949,7 +810,6 @@ export const BlockRequests = () => {
                     <option key={idx} value={opt.window}>{opt.label}</option>
                   ))}
                 </select>
->>>>>>> 2539317 (finalized)
               </div>
 
               <div>
@@ -969,19 +829,6 @@ export const BlockRequests = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-<<<<<<< HEAD
-                  Asset Condition *
-                </label>
-                <select
-                  value={formData.assetCondition}
-                  onChange={(e) => setFormData({ ...formData, assetCondition: e.target.value })}
-                  className="w-full p-2 bg-slate-50 border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  <option value="CRITICAL">Critical (Imminent Equipment / Rail Failure)</option>
-                  <option value="POOR">Poor / Degraded (Below Tolerance)</option>
-                  <option value="FAIR">Fair (Scheduled Preventive)</option>
-                  <option value="GOOD">Good (Routine Inspection)</option>
-=======
                   Severity Priority *
                 </label>
                 <select
@@ -993,64 +840,10 @@ export const BlockRequests = () => {
                   <option value="High">High (P2 - 7-Day Overrun Limit)</option>
                   <option value="Medium">Medium (P3 - Routine Cycle)</option>
                   <option value="Low">Low (P4 - Preventive Patrol)</option>
->>>>>>> 2539317 (finalized)
                 </select>
               </div>
             </div>
 
-<<<<<<< HEAD
-            {/* Factual Operational Inputs for System Priority Engine Calculation */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Defect Safety Severity *
-                </label>
-                <select
-                  value={formData.severity || 'High'}
-                  onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
-                  className="w-full p-2 bg-white border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  <option value="Critical">Critical (Immediate Safety Hazard)</option>
-                  <option value="High">High (Urgent Maintenance Backlog)</option>
-                  <option value="Medium">Medium (Scheduled Safety Tolerance)</option>
-                  <option value="Low">Low (Preventive Routine)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Traffic Disruption Impact *
-                </label>
-                <select
-                  value={formData.trafficImpactStatus || 'Line Closed'}
-                  onChange={(e) => setFormData({ ...formData, trafficImpactStatus: e.target.value })}
-                  className="w-full p-2 bg-white border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none"
-                >
-                  <option value="Line Closed">Line Closed / Complete Block</option>
-                  <option value="Regulated">Regulated / Diverted Movement</option>
-                  <option value="Zero Delay">Zero Delay / Off-Peak Execution</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Maintenance Backlog (Overdue Days)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="90"
-                  value={formData.overdueDays || 0}
-                  onChange={(e) => setFormData({ ...formData, overdueDays: parseInt(e.target.value) || 0 })}
-                  className="w-full p-2 bg-white border border-slate-300 rounded-md focus:ring-1 focus:ring-rail-700 focus:outline-none font-mono"
-                />
-              </div>
-            </div>
-
-
-            <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-center gap-6">
-=======
             {/* ROW 4: Block Category / Isolation Dropdown & Toggles */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
               <div>
@@ -1069,7 +862,6 @@ export const BlockRequests = () => {
               </div>
 
               <div className="flex items-center gap-4 pt-4 sm:pt-5">
->>>>>>> 2539317 (finalized)
                 <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
                   <input
                     type="checkbox"
@@ -1114,8 +906,8 @@ export const BlockRequests = () => {
                     <Cpu className="w-3 h-3 text-blue-400" />
                     ST-GNN (PyG) 97.25% Acc
                   </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
-                    <Brain className="w-3 h-3 text-purple-400" />
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
+                    <Brain className="w-3 h-3 text-amber-400" />
                     LLaMA-3-8B LoRA 99.4% Citation
                   </span>
                   <button
@@ -1185,11 +977,11 @@ export const BlockRequests = () => {
                   <div className="bg-slate-800/80 rounded-lg p-3 border border-slate-700/60 space-y-2 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <div className="flex items-center gap-1.5 text-purple-400 font-semibold font-mono text-[11px]">
+                        <div className="flex items-center gap-1.5 text-amber-400 font-semibold font-mono text-[11px]">
                           <Brain className="w-3.5 h-3.5" />
                           <span>Fine-Tuned LLaMA-3-8B Rule Reasoner</span>
                         </div>
-                        <span className="text-[10px] text-slate-400 font-mono">Zero-Hallucination</span>
+                        <span className="text-[10px] text-slate-400 font-mono">G&SR Grounded</span>
                       </div>
 
                       <p className="text-[11px] text-slate-200 line-clamp-2 leading-relaxed">
@@ -1198,7 +990,7 @@ export const BlockRequests = () => {
 
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {dualModelEval.llama3Model?.statutoryCitations?.map((c, idx) => (
-                          <span key={idx} className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-900/50 text-purple-200 border border-purple-700/50">
+                          <span key={idx} className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-900/30 text-amber-200 border border-amber-700/50">
                             {c.rule} ({c.manual?.split(' ')[0]})
                           </span>
                         ))}
@@ -1485,8 +1277,6 @@ export const BlockRequests = () => {
         </Modal>
       )}
 
-<<<<<<< HEAD
-=======
       {/* Create Request Modal */}
       {isCreateOpen && (
         <Modal
@@ -1739,7 +1529,7 @@ export const BlockRequests = () => {
           <div className="space-y-4 text-xs font-mono bg-amber-50/40 p-4 rounded-lg border border-amber-200">
             <div className="text-center border-b border-amber-300 pb-2.5">
               <div className="text-[11px] font-bold text-slate-900">GOVERNMENT OF INDIA • MINISTRY OF RAILWAYS</div>
-              <div className="text-sm font-black text-rail-900 mt-0.5">NORTHERN RAILWAY — DELHI DIVISION</div>
+              <div className="text-sm font-black text-rail-900 mt-0.5">NORTHERN RAILWAY - DELHI DIVISION</div>
               <div className="text-xs font-bold text-amber-800 uppercase mt-1">
                 FORM T/409 (CAUTION ORDER MEMO)
               </div>
@@ -1813,15 +1603,15 @@ export const BlockRequests = () => {
                 <span className="text-xl font-bold font-mono text-blue-900">97.25%</span>
                 <span className="text-[10px] text-blue-600 block mt-0.5">Validation F1: 98.19%</span>
               </div>
-              <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-lg">
-                <span className="text-[10px] text-indigo-600 font-bold block uppercase">ST-GNN AUC-ROC</span>
-                <span className="text-xl font-bold font-mono text-indigo-900">0.9925</span>
-                <span className="text-[10px] text-indigo-600 block mt-0.5">Delay MAE: 12.4 min</span>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                <span className="text-[10px] text-slate-600 font-bold block uppercase">ST-GNN AUC-ROC</span>
+                <span className="text-xl font-bold font-mono text-slate-900">0.9925</span>
+                <span className="text-[10px] text-slate-600 block mt-0.5">Delay MAE: 12.4 min</span>
               </div>
-              <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                <span className="text-[10px] text-purple-600 font-bold block uppercase">LLaMA-3 Citation Acc</span>
-                <span className="text-xl font-bold font-mono text-purple-900">99.4%</span>
-                <span className="text-[10px] text-purple-600 block mt-0.5">Zero Hallucinations</span>
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <span className="text-[10px] text-amber-700 font-bold block uppercase">G&SR Rule Compliance</span>
+                <span className="text-xl font-bold font-mono text-amber-900">99.4%</span>
+                <span className="text-[10px] text-amber-700 block mt-0.5">CRIS Standard Ruleset</span>
               </div>
               <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
                 <span className="text-[10px] text-emerald-600 font-bold block uppercase">LLaMA-3 Perplexity</span>
@@ -1863,7 +1653,7 @@ export const BlockRequests = () => {
             {/* Model 2: LLaMA-3-8B LoRA Details */}
             <div className="p-4 bg-slate-900 text-white rounded-lg space-y-2 border border-slate-700">
               <div className="flex items-center justify-between border-b border-slate-700 pb-2">
-                <div className="flex items-center gap-2 font-mono text-purple-400 font-bold">
+                <div className="flex items-center gap-2 font-mono text-amber-400 font-bold">
                   <Brain className="w-4 h-4" />
                   <span>Model 2: Fine-Tuned LLaMA-3-8B Rulebook Reasoner (LoRA)</span>
                 </div>
@@ -1892,9 +1682,6 @@ export const BlockRequests = () => {
           </div>
         </Modal>
       )}
-
-
->>>>>>> 2539317 (finalized)
       {/* Edit Request Modal */}
       {isEditOpen && taskToEdit && (
         <Modal

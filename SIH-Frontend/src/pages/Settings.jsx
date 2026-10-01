@@ -60,7 +60,7 @@ export const Settings = () => {
 
       {/* Admin High-Privilege Database Management Card */}
       {isPlannerAdmin && (
-        <div className="bg-gradient-to-br from-slate-900 via-rail-950 to-slate-900 rounded-xl border border-red-900/50 shadow-elevated p-6 text-white space-y-4">
+        <div className="bg-rail-950 rounded-xl border border-red-900/50 shadow-elevated p-6 text-white space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-red-600/20 border border-red-500/40 flex items-center justify-center text-red-400">
@@ -75,7 +75,7 @@ export const Settings = () => {
                 </p>
               </div>
             </div>
-            <span className="px-2 py-0.5 rounded-full bg-red-900/60 text-red-300 text-[10px] font-mono font-bold border border-red-700">
+            <span className="px-2 py-0.5 rounded-md bg-red-900/60 text-red-300 text-[10px] font-mono font-bold border border-red-700">
               HIGH PRIVILEGE
             </span>
           </div>
@@ -110,7 +110,7 @@ export const Settings = () => {
       {/* Confirmation Dialog for Reset */}
       <ConfirmDialog
         isOpen={isResetConfirmOpen}
-        title="⚠️ Reset Railway Operational Database?"
+        title="Reset Railway Operational Database?"
         message="This action will permanently wipe all maintenance block requests, conflict logs, and schedules from PostgreSQL. Are you sure you want to initialize the system to a clean state?"
         confirmLabel={resetting ? "Purging Registers..." : "Yes, Reset to Clean State"}
         cancelLabel="Cancel"

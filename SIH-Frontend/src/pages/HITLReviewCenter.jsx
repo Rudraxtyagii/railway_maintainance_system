@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CheckCircle2, AlertTriangle, Zap, ShieldAlert, Check, Sliders, X, RefreshCw } from 'lucide-react';
 import { hitlService } from '../services/hitlService';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -124,11 +125,11 @@ export function HITLReviewCenter() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-rail-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl shadow-xl border border-indigo-500/20">
+      <div className="bg-rail-950 text-white p-6 rounded-xl shadow-card border border-rail-800">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
                 G&SR RULE 15.06 & 17.03 GOVERNANCE
               </span>
               <span className="flex h-2 w-2 relative">
@@ -145,19 +146,19 @@ export function HITLReviewCenter() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setActiveTab('PENDING')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${activeTab === 'PENDING' ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-white/10 text-white hover:bg-white/20'}`}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${activeTab === 'PENDING' ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-white/10 text-white hover:bg-white/20'}`}
             >
               Pending Reviews ({pendingTasks.length})
             </button>
             <button
               onClick={() => setActiveTab('AUDIT_TRAIL')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${activeTab === 'AUDIT_TRAIL' ? 'bg-indigo-600 text-white shadow-md' : 'bg-white/10 text-white hover:bg-white/20'}`}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${activeTab === 'AUDIT_TRAIL' ? 'bg-rail-800 text-white shadow-md border border-rail-700' : 'bg-white/10 text-white hover:bg-white/20'}`}
             >
               Audit Trail ({auditLogs.length})
             </button>
             <button
               onClick={() => setActiveTab('OVERRIDE')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${activeTab === 'OVERRIDE' ? 'bg-red-600 text-white shadow-md' : 'bg-white/10 text-white hover:bg-white/20'}`}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${activeTab === 'OVERRIDE' ? 'bg-red-600 text-white shadow-md' : 'bg-white/10 text-white hover:bg-white/20'}`}
             >
               Emergency Override
             </button>
@@ -175,9 +176,10 @@ export function HITLReviewCenter() {
             </div>
             <button
               onClick={loadData}
-              className="text-xs font-mono text-indigo-600 hover:text-indigo-800 font-bold"
+              className="text-xs font-mono text-rail-800 hover:text-rail-950 font-bold flex items-center gap-1"
             >
-              ↻ Refresh Live Queue
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh Live Queue</span>
             </button>
           </div>
 
@@ -185,7 +187,7 @@ export function HITLReviewCenter() {
             <div className="p-12 text-center text-slate-400 font-mono text-sm">Loading live review queue...</div>
           ) : pendingTasks.length === 0 ? (
             <div className="p-12 text-center text-slate-400">
-              <div className="text-4xl mb-2">✅</div>
+              <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-2" />
               <p className="font-semibold text-slate-700">All corridor block demands have been sanctioned or reviewed.</p>
               <p className="text-xs text-slate-500 mt-1">New incoming COA streams and engineer requests will surface here in real time.</p>
             </div>
@@ -217,7 +219,7 @@ export function HITLReviewCenter() {
                         <div className="text-slate-500 text-[11px] font-mono">{t.lineType || 'UP Main'} • {t.location}</div>
                       </td>
                       <td className="p-3">
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
                           t.department?.includes('Civil') || t.department?.includes('Eng') ? 'bg-sky-100 text-sky-800' :
                           t.department?.includes('Traction') ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
                         }`}>
@@ -230,7 +232,7 @@ export function HITLReviewCenter() {
                         <div className="text-slate-500 text-[11px]">{t.requestedDate} ({t.durationHours} hrs)</div>
                       </td>
                       <td className="p-3 font-mono">
-                        <span className={`px-2 py-0.5 rounded-full font-bold ${
+                        <span className={`px-2 py-0.5 rounded font-bold ${
                           t.severity === 'Critical' ? 'bg-red-100 text-red-700' :
                           t.severity === 'High' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'
                         }`}>
@@ -239,26 +241,34 @@ export function HITLReviewCenter() {
                       </td>
                       <td className="p-3 text-[11px] text-slate-600">
                         <div>{t.trafficImpactStatus || 'Zero Delay'}</div>
-                        {t.requiresPowerBlock && <span className="text-amber-700 font-mono font-bold text-[10px]">⚡ 25kV Power Block</span>}
+                        {t.requiresPowerBlock && (
+                          <span className="text-amber-700 font-mono font-bold text-[10px] flex items-center gap-1 mt-0.5">
+                            <Zap className="w-3 h-3 text-amber-600" />
+                            <span>25kV Power Block</span>
+                          </span>
+                        )}
                       </td>
                       <td className="p-3 text-right space-x-2">
                         <button
                           onClick={() => openReviewModal(t, 'APPROVE')}
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all"
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all inline-flex items-center gap-1"
                         >
-                          ✓ Sanction
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Sanction</span>
                         </button>
                         <button
                           onClick={() => openReviewModal(t, 'MODIFY')}
-                          className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition-all"
+                          className="px-2.5 py-1.5 rounded-lg bg-rail-800 hover:bg-rail-900 text-white font-bold text-xs shadow-sm transition-all inline-flex items-center gap-1"
                         >
-                          ⚙ Adjust
+                          <Sliders className="w-3.5 h-3.5" />
+                          <span>Adjust</span>
                         </button>
                         <button
                           onClick={() => openReviewModal(t, 'REJECT')}
-                          className="px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-bold text-xs transition-all"
+                          className="px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-bold text-xs transition-all inline-flex items-center gap-1"
                         >
-                          ✕ Deny
+                          <X className="w-3.5 h-3.5" />
+                          <span>Deny</span>
                         </button>
                       </td>
                     </tr>
@@ -278,7 +288,7 @@ export function HITLReviewCenter() {
               <h2 className="text-lg font-bold text-slate-900">Cryptographic Controller Action Log</h2>
               <p className="text-xs text-slate-500">Immutable ledger of all approvals, modifications, and emergency overrides.</p>
             </div>
-            <span className="text-xs font-mono bg-slate-100 text-slate-700 px-3 py-1 rounded-full font-bold">
+            <span className="text-xs font-mono bg-slate-100 text-slate-700 px-3 py-1 rounded-md font-bold">
               SHA-256 Verified
             </span>
           </div>
@@ -290,7 +300,7 @@ export function HITLReviewCenter() {
                   <div className="flex items-center gap-2">
                     <span className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
                       log.action === 'APPROVE' || log.action === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' :
-                      log.action === 'MODIFY' || log.action === 'MODIFIED' ? 'bg-indigo-100 text-indigo-800' :
+                      log.action === 'MODIFY' || log.action === 'MODIFIED' ? 'bg-rail-100 text-rail-900' :
                       log.action === 'EMERGENCY_OVERRIDE' ? 'bg-red-100 text-red-800' : 'bg-slate-200 text-slate-800'
                     }`}>
                       {log.action}
@@ -302,7 +312,7 @@ export function HITLReviewCenter() {
                   <p className="text-slate-600 italic">"{log.remarks || 'Standard sanction recorded'}"</p>
                 </div>
                 <div className="text-right space-y-0.5 font-mono text-[11px]">
-                  <div className="text-indigo-600 font-semibold">{log.digitalSignature}</div>
+                  <div className="text-rail-800 font-semibold">{log.digitalSignature}</div>
                   <div className="text-slate-400">{log.timestamp ? new Date(log.timestamp).toLocaleString() : ''}</div>
                 </div>
               </div>
@@ -315,8 +325,8 @@ export function HITLReviewCenter() {
       {activeTab === 'OVERRIDE' && (
         <div className="bg-white rounded-2xl shadow-sm border border-red-200 p-6 space-y-6 max-w-2xl mx-auto">
           <div className="text-center space-y-2 border-b border-red-100 pb-4">
-            <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl font-bold">
-              ⚠️
+            <div className="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl font-bold">
+              <AlertTriangle className="w-6 h-6 text-red-600" />
             </div>
             <h2 className="text-xl font-bold text-slate-900">Chief Controller Emergency Override</h2>
             <p className="text-xs text-slate-600">
@@ -366,9 +376,14 @@ export function HITLReviewCenter() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-md transition-all"
+              className="w-full py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"
             >
-              {submitting ? 'Authenticating & Sanctioning Override...' : '⚡ Sanction Emergency Priority 100 Override'}
+              {submitting ? 'Authenticating & Sanctioning Override...' : (
+                <>
+                  <ShieldAlert className="w-4 h-4" />
+                  <span>Sanction Emergency Priority 100 Override</span>
+                </>
+              )}
             </button>
           </form>
         </div>
@@ -379,10 +394,12 @@ export function HITLReviewCenter() {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
             <div className={`p-4 text-white font-bold text-sm flex items-center justify-between ${
-              actionType === 'APPROVE' ? 'bg-emerald-700' : actionType === 'MODIFY' ? 'bg-indigo-700' : 'bg-red-700'
+              actionType === 'APPROVE' ? 'bg-emerald-700' : actionType === 'MODIFY' ? 'bg-rail-800' : 'bg-red-700'
             }`}>
               <span>{actionType === 'APPROVE' ? 'Sanction Corridor Block' : actionType === 'MODIFY' ? 'Adjust & Sanction Window' : 'Deny Block Request'}</span>
-              <button onClick={() => setSelectedTask(null)} className="text-white hover:opacity-80">✕</button>
+              <button onClick={() => setSelectedTask(null)} className="text-white hover:opacity-80 p-1" title="Close">
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <form onSubmit={handleReviewSubmit} className="p-6 space-y-4 text-xs">

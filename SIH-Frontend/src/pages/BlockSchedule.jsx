@@ -15,7 +15,10 @@ import {
   Zap,
   RefreshCw,
   Layers,
-  AlertCircle
+  AlertCircle,
+  AlertTriangle,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
 import { StatusBadge } from '../components/common/StatusBadge';
@@ -206,7 +209,7 @@ export const BlockSchedule = () => {
                 title="Generate synchronized master schedule from corridor windows & approved tasks"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>⚡ Auto-Generate Master Schedule</span>
+                <span>Auto-Generate Master Schedule</span>
               </button>
             )}
             <button
@@ -337,7 +340,7 @@ export const BlockSchedule = () => {
                   className="w-full sm:w-auto px-4 py-2 bg-rail-900 hover:bg-rail-800 text-white rounded-lg text-xs font-bold shadow transition-all flex items-center justify-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  <span>⚡ Auto-Generate Master Schedule</span>
+                  <span>Auto-Generate Master Schedule</span>
                 </button>
                 <button
                   type="button"
@@ -373,8 +376,8 @@ export const BlockSchedule = () => {
                 <span>22:00</span>
               </div>
               <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1.5 px-1">
-                <span>🌙 Night Maintenance Non-Suburban Corridor Windows (01:30 - 04:30)</span>
-                <span>☀️ Daylight High-Speed Traffic Paths</span>
+                <span className="flex items-center gap-1"><Moon className="w-3 h-3 text-slate-400" /><span>Night Maintenance Non-Suburban Corridor Windows (01:30 - 04:30)</span></span>
+                <span className="flex items-center gap-1"><Sun className="w-3 h-3 text-amber-400" /><span>Daylight High-Speed Traffic Paths</span></span>
               </div>
             </div>
 
@@ -441,8 +444,9 @@ export const BlockSchedule = () => {
                           <div className="flex items-center justify-between gap-1">
                             <span className="font-mono font-bold text-[10px] truncate">{blk.blockCode}</span>
                             {isConflict && (
-                              <span className="bg-white text-rose-700 font-extrabold text-[8px] px-1 rounded">
-                                ⚠ HARD CONFLICT
+                              <span className="bg-white text-rose-700 font-extrabold text-[8px] px-1 rounded flex items-center gap-0.5">
+                                <AlertTriangle className="w-2.5 h-2.5" />
+                                <span>HARD CONFLICT</span>
                               </span>
                             )}
                           </div>
@@ -479,8 +483,9 @@ export const BlockSchedule = () => {
                       <span className="font-bold text-xs text-slate-800">{blk.corridorName}</span>
                       <StatusBadge status={blk.status} />
                       {checkBlockConflict(blk, schedules) && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                          ⚠ HARD CONFLICT
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3 text-rose-700" />
+                          <span>HARD CONFLICT</span>
                         </span>
                       )}
                     </div>
@@ -488,7 +493,7 @@ export const BlockSchedule = () => {
                     <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
                       <span className="flex items-center gap-1 font-medium text-slate-700">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{formatDateDisplay(blk.date)} • {blk.startTime} – {blk.endTime} ({blk.durationHours} hrs)</span>
+                        <span>{formatDateDisplay(blk.date)} • {blk.startTime} - {blk.endTime} ({blk.durationHours} hrs)</span>
                       </span>
                       <span className="text-slate-300">•</span>
                       <span>Speed Caution: <strong className="text-slate-700">{blk.speedRestrictionKmph || 30} km/h</strong></span>
@@ -561,7 +566,7 @@ export const BlockSchedule = () => {
                         }`}
                         title={explainData && !explainData.canApprove ? 'Blocked: Hard conflicts present' : 'Sanction Block'}
                       >
-                        {explainData && !explainData.canApprove ? '⚠ Sanction Blocked' : 'Approve Block (HITL)'}
+                        {explainData && !explainData.canApprove ? 'Sanction Blocked' : 'Approve Block (HITL)'}
                       </button>
                     )}
                     {selectedSchedule.status === 'Approved' && (
@@ -587,7 +592,7 @@ export const BlockSchedule = () => {
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Allocated Time</div>
-                <div className="font-semibold text-slate-800 mt-1">{selectedSchedule.startTime} – {selectedSchedule.endTime}</div>
+                <div className="font-semibold text-slate-800 mt-1">{selectedSchedule.startTime} - {selectedSchedule.endTime}</div>
               </div>
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-semibold">Duration</div>
@@ -665,7 +670,7 @@ export const BlockSchedule = () => {
                   {explainData.openConflictsCount > 0 ? (
                     <div className="p-2.5 bg-rose-100 border border-rose-300 rounded text-rose-900 font-bold flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                      <span>⚠ HARD CONFLICT DETECTED ({explainData.openConflictsCount}): Block sanction strictly blocked under G&SR Rule 15.06 until clash is resolved.</span>
+                      <span>HARD CONFLICT DETECTED ({explainData.openConflictsCount}): Block sanction strictly blocked under G&SR Rule 15.06 until clash is resolved.</span>
                     </div>
                   ) : (
                     <div className="p-2 bg-emerald-50 border border-emerald-200 rounded text-emerald-800 flex items-center gap-1.5">
