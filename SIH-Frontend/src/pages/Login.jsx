@@ -67,7 +67,7 @@ export const Login = () => {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xl font-extrabold font-mono tracking-tight text-white">RAILBLOCK</span>
+                  <span className="text-xl font-extrabold font-mono tracking-tight text-white">Railरखरखाव</span>
                   <span className="text-[10px] bg-ir-saffron text-white px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">
                     CRIS
                   </span>
@@ -186,7 +186,7 @@ export const Login = () => {
                 disabled={submitting}
                 className="w-full py-2.5 px-4 bg-rail-900 hover:bg-rail-800 text-white font-semibold text-xs rounded-md shadow-card hover:shadow-elevated transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                <span>{submitting ? 'Authenticating against Central Database...' : 'Sign In to RAILBLOCK'}</span>
+                <span>{submitting ? 'Authenticating against Central Database...' : 'Sign In to Railरखरखाव'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>

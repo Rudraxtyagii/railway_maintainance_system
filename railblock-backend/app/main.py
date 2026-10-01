@@ -61,7 +61,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="RAILBLOCK API (v3.0)",
+    title="Railरखरखाव API (v3.0)",
     description=(
         "Real-Time Automatic Block Planning & RAG-Powered Command System — SIH PS 26027, "
         "Ministry of Railways, Centre for Railway Information Systems (CRIS), Government of India."

@@ -91,7 +91,7 @@ export const Header = () => {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-base font-extrabold text-rail-950 tracking-tight font-mono">
-                  RAILBLOCK
+                  Railरखरखाव
                 </span>
                 <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 bg-rail-100 text-rail-800 rounded border border-rail-200">
                   CRIS • IR

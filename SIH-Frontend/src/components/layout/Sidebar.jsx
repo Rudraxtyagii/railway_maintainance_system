@@ -273,7 +273,7 @@ export const Sidebar = () => {
       <div className="p-2 border-t border-rail-900/80 flex items-center justify-between bg-rail-950/60">
         {!collapsed && (
           <div className="px-2 text-[10px] text-slate-400 truncate">
-            <span className="font-semibold text-slate-300">RAILBLOCK v3.0</span>
+            <span className="font-semibold text-slate-300">Railरखरखाव v3.0</span>
             <span className="mx-1">•</span>
             <span>IR-CRIS</span>
           </div>

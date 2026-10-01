@@ -49,7 +49,7 @@ export const TermsAndConditions = () => {
                   Ministry of Railways Operational Mandate
                 </span>
                 <h1 className="text-xl sm:text-2xl font-bold font-mono tracking-tight text-white mt-0.5">
-                  RAILBLOCK Operational Terms & Conditions of Service
+                  Railरखरखाव Operational Terms & Conditions of Service
                 </h1>
                 <p className="text-xs text-slate-300 mt-1">
                   Enforceable under Indian Railways Act 1989 & General Rules (G&SR 1976) | Version 3.2
@@ -151,7 +151,7 @@ export const TermsAndConditions = () => {
       {/* Page Footer */}
       <footer className="bg-rail-950 text-slate-400 py-4 px-4 text-center text-xs border-t border-rail-900">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>RAILBLOCK • Ministry of Railways, Government of India</span>
+          <span>Railरखरखाव • Ministry of Railways, Government of India</span>
           <div className="flex items-center gap-4 text-[11px]">
             <Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
             <span>•</span>
