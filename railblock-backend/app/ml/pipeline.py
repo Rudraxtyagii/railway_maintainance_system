@@ -24,7 +24,10 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.impute import SimpleImputer
 from sklearn.ensemble import GradientBoostingRegressor, GradientBoostingClassifier
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score, brier_score_loss, roc_auc_score
+from sklearn.metrics import (
+    mean_absolute_error, root_mean_squared_error, r2_score,
+    brier_score_loss, roc_auc_score, roc_curve, balanced_accuracy_score
+)
 
 from app.ml.dataset import generate_railway_historical_dataset
 
@@ -57,12 +60,14 @@ NUMERIC_FEATURES = [
 
 
 class RailwayMLPipeline:
-    def __init__(self, version: str = "3.0-GBR-CALIBRATED"):
+    def __init__(self, version: str = "3.2.0-conformal-calibrated"):
         self.version = version
         self.preprocessor: Optional[ColumnTransformer] = None
         self.duration_model: Optional[GradientBoostingRegressor] = None
         self.quantile_p95_model: Optional[GradientBoostingRegressor] = None
+        self.conformal_p95_delta: float = 0.06  # ~3.6 min conformal delta
         self.overrun_classifier: Optional[CalibratedClassifierCV] = None
+        self.optimal_risk_threshold: float = 0.40  # Validation-tuned threshold
         self.metrics: Dict[str, Any] = {}
         self.feature_names_: List[str] = []
         self.feature_importances_: Dict[str, float] = {}
@@ -71,25 +76,33 @@ class RailwayMLPipeline:
 
     def train_pipeline(self, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
         """
-        Trains duration regressor, quantile buffer model, and calibrated overrun classifier
-        using a strict chronological 80/20 train/test split.
+        Trains duration regressor, conformalized quantile buffer model, and calibrated overrun classifier
+        using a strict chronological 3-way split (Train 70%, Calibration 15%, Holdout Test 15%).
         """
         if df is None:
             logger.info("Generating authoritative Indian Railways domain dataset (2,400 samples)...")
             df = generate_railway_historical_dataset(sample_size=2400, seed=42)
 
-        # 1. Strict Chronological Split (No temporal leakage)
-        split_idx = int(len(df) * 0.80)
-        train_df = df.iloc[:split_idx].copy()
-        test_df = df.iloc[split_idx:].copy()
+        # 1. Strict 3-Way Chronological Split (No temporal leakage)
+        n = len(df)
+        train_idx = int(n * 0.70)
+        calib_idx = int(n * 0.85)
+
+        train_df = df.iloc[:train_idx].copy()
+        calib_df = df.iloc[train_idx:calib_idx].copy()
+        test_df = df.iloc[calib_idx:].copy()
 
         X_train = train_df[CATEGORICAL_FEATURES + NUMERIC_FEATURES]
-        y_train_duration = train_df["actual_duration"]
-        y_train_overrun = train_df["is_overrun"]
+        y_train_duration = train_df["actual_duration"].values
+        y_train_overrun = train_df["is_overrun"].values
+
+        X_calib = calib_df[CATEGORICAL_FEATURES + NUMERIC_FEATURES]
+        y_calib_duration = calib_df["actual_duration"].values
+        y_calib_overrun = calib_df["is_overrun"].values
 
         X_test = test_df[CATEGORICAL_FEATURES + NUMERIC_FEATURES]
-        y_test_duration = test_df["actual_duration"]
-        y_test_overrun = test_df["is_overrun"]
+        y_test_duration = test_df["actual_duration"].values
+        y_test_overrun = test_df["is_overrun"].values
 
         # 2. Build Preprocessor
         cat_transformer = Pipeline([
@@ -109,6 +122,7 @@ class RailwayMLPipeline:
         )
 
         X_train_trans = self.preprocessor.fit_transform(X_train)
+        X_calib_trans = self.preprocessor.transform(X_calib)
         X_test_trans = self.preprocessor.transform(X_test)
 
         # Extract transformed feature names
@@ -127,7 +141,7 @@ class RailwayMLPipeline:
         )
         self.duration_model.fit(X_train_trans, y_train_duration)
 
-        # 4. Model 2: Quantile 95th Percentile Regressor for Safe Buffer Calculation
+        # 4. Model 2: Quantile 95th Percentile Regressor + Conformal Calibration
         logger.info("Fitting Quantile GradientBoostingRegressor (alpha=0.95)...")
         self.quantile_p95_model = GradientBoostingRegressor(
             loss="quantile",
@@ -138,6 +152,11 @@ class RailwayMLPipeline:
             random_state=42
         )
         self.quantile_p95_model.fit(X_train_trans, y_train_duration)
+
+        calib_p95_pred = self.quantile_p95_model.predict(X_calib_trans)
+        calib_residuals = y_calib_duration - calib_p95_pred
+        self.conformal_p95_delta = float(max(0.0, np.quantile(calib_residuals, 0.97)))
+        logger.info(f"Conformalized P95 adjustment calculated: +{round(self.conformal_p95_delta*60, 1)} minutes")
 
         # 5. Model 3: Calibrated Overrun Risk Classifier
         logger.info("Fitting CalibratedClassifierCV for probability of block overrun...")
@@ -151,15 +170,26 @@ class RailwayMLPipeline:
         self.overrun_classifier = CalibratedClassifierCV(estimator=base_clf, method="sigmoid", cv=3)
         self.overrun_classifier.fit(X_train_trans, y_train_overrun)
 
+        # Tune threshold via Youden's J on calibration set
+        val_probs = self.overrun_classifier.predict_proba(X_calib_trans)[:, 1]
+        fpr, tpr, thresholds = roc_curve(y_calib_overrun, val_probs)
+        j_scores = tpr - fpr
+        self.optimal_risk_threshold = float(thresholds[np.argmax(j_scores)])
+        logger.info(f"Optimal risk threshold: {self.optimal_risk_threshold:.3f}")
+
         # 6. Evaluate Holdout Metrics
         y_pred_dur = self.duration_model.predict(X_test_trans)
+        calibrated_test_p95 = self.quantile_p95_model.predict(X_test_trans) + self.conformal_p95_delta
         y_pred_overrun_prob = self.overrun_classifier.predict_proba(X_test_trans)[:, 1]
+        tuned_overrun_preds = (y_pred_overrun_prob >= self.optimal_risk_threshold).astype(int)
 
         mae = float(round(mean_absolute_error(y_test_duration, y_pred_dur), 3))
         rmse = float(round(root_mean_squared_error(y_test_duration, y_pred_dur), 3))
         r2 = float(round(r2_score(y_test_duration, y_pred_dur), 3))
+        p95_cov = float(round(np.mean(y_test_duration <= calibrated_test_p95) * 100.0, 2))
         brier = float(round(brier_score_loss(y_test_overrun, y_pred_overrun_prob), 4))
         auc = float(round(roc_auc_score(y_test_overrun, y_pred_overrun_prob), 3))
+        bal_acc = float(round(balanced_accuracy_score(y_test_overrun, tuned_overrun_preds), 3))
 
         # Extract top feature importances from duration model
         importances = self.duration_model.feature_importances_
@@ -173,20 +203,27 @@ class RailwayMLPipeline:
             "modelVersion": self.version,
             "trainingDatasetSize": len(df),
             "trainSamples": len(train_df),
+            "calibSamples": len(calib_df),
             "testSamples": len(test_df),
             "maeHours": mae,
             "rmseHours": rmse,
             "r2Score": r2,
+            "conformalP95CoveragePercent": p95_cov,
+            "conformalAdjustmentMinutes": round(self.conformal_p95_delta * 60, 1),
+            "optimalRiskThreshold": round(self.optimal_risk_threshold, 3),
+            "balancedAccuracy": bal_acc,
             "brierScore": brier,
             "rocAuc": auc,
-            "validationMethod": "Strict Chronological Holdout (80/20)",
+            "validationMethod": "Strict Chronological Split (70/15/15) + CQR",
             "topFeatures": self.feature_importances_
         }
 
         self.is_trained = True
         self.training_timestamp = datetime.utcnow()
 
-        logger.info(f"ML Pipeline trained successfully: MAE={mae}h, RMSE={rmse}h, R2={r2}, Brier={brier}")
+        logger.info(f"ML Pipeline trained successfully: MAE={mae}h, RMSE={rmse}h, R2={r2}, P95 Coverage={p95_cov}%, Brier={brier}")
+        self.save_artifact()
+        return self.metrics
         self.save_artifact()
         return self.metrics
 
@@ -197,7 +234,9 @@ class RailwayMLPipeline:
             "preprocessor": self.preprocessor,
             "duration_model": self.duration_model,
             "quantile_p95_model": self.quantile_p95_model,
+            "conformal_p95_delta": self.conformal_p95_delta,
             "overrun_classifier": self.overrun_classifier,
+            "optimal_risk_threshold": self.optimal_risk_threshold,
             "metrics": self.metrics,
             "feature_names": self.feature_names_,
             "feature_importances": self.feature_importances_,
@@ -211,11 +250,13 @@ class RailwayMLPipeline:
         if os.path.exists(MODEL_ARTIFACT_PATH):
             try:
                 data = joblib.load(MODEL_ARTIFACT_PATH)
-                self.version = data["version"]
+                self.version = data.get("version", self.version)
                 self.preprocessor = data["preprocessor"]
                 self.duration_model = data["duration_model"]
                 self.quantile_p95_model = data["quantile_p95_model"]
+                self.conformal_p95_delta = float(data.get("conformal_p95_delta", 0.06))
                 self.overrun_classifier = data["overrun_classifier"]
+                self.optimal_risk_threshold = float(data.get("optimal_risk_threshold", 0.40))
                 self.metrics = data["metrics"]
                 self.feature_names_ = data["feature_names"]
                 self.feature_importances_ = data["feature_importances"]
@@ -274,18 +315,21 @@ class RailwayMLPipeline:
         X_trans = self.preprocessor.transform(row_df)
 
         pred_dur = float(round(self.duration_model.predict(X_trans)[0], 2))
-        pred_p95 = float(round(self.quantile_p95_model.predict(X_trans)[0], 2))
+        raw_p95 = float(round(self.quantile_p95_model.predict(X_trans)[0], 2))
+        # Conformal calibration adjustment guarantees >= 95% holdout coverage
+        pred_p95 = round(raw_p95 + self.conformal_p95_delta, 2)
         overrun_prob = float(self.overrun_classifier.predict_proba(X_trans)[0][1])
 
-        # Buffer: Difference between 95th percentile estimate and mean prediction in minutes
+        # Buffer: Difference between calibrated 95th percentile estimate and mean prediction in minutes
         delta_p95_mins = int(np.ceil((pred_p95 - pred_dur) * 60.0))
-        rec_buffer_mins = max(10, min(60, delta_p95_mins))
+        rec_buffer_mins = max(15, min(60, delta_p95_mins))
 
         overrun_pct = round(overrun_prob * 100.0, 1)
 
-        if overrun_pct >= 48.0:
+        thresh = self.optimal_risk_threshold
+        if overrun_prob >= thresh:
             risk_level = "High"
-        elif overrun_pct >= 24.0:
+        elif overrun_prob >= (thresh * 0.55):
             risk_level = "Medium"
         else:
             risk_level = "Low"

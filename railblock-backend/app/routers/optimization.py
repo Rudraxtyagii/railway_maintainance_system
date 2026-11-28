@@ -562,23 +562,6 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
     total_window_hours = sum(w.get("durationHours", 3.0) for w in raw_windows) or (len(scheduled_blocks) * 3.0) or 1.0
     utilization = round(min(100.0, (optimized_hours / total_window_hours) * 100), 1) if total_window_hours else 85.0
 
-    # Update tasks status to Proposed in DB (human controller approval required)
-    for t_obj in scheduled_task_objs:
-        t_record = db.query(TaskDB).filter(TaskDB.id == t_obj["id"]).first()
-        if t_record:
-            t_record.status = "Proposed"
-            t_record.hitl_status = "PENDING_REVIEW"
-            t_record.updated_at = datetime.utcnow()
-
-    execution_ms = int((time.perf_counter() - started) * 1000) or 1
-    optimization_id = f"OPT-{uuid.uuid4().hex[:6].upper()}"
-
-    ml_assisted_count = sum(1 for t in scheduled_task_objs if task_ml_meta.get(t["id"], {}).get("mlAssisted", False))
-    avg_overrun = round(
-        sum(task_ml_meta.get(t["id"], {}).get("overrunRiskPercent", 0.0) for t in scheduled_task_objs) / len(scheduled_task_objs),
-        1
-    ) if scheduled_task_objs else 0.0
-
     # --------------------------------------------------------------------------
     # INDEPENDENT SCHEDULE VALIDATION ENGINE (Phase 4 Verification)
     # --------------------------------------------------------------------------
@@ -592,11 +575,39 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
     )
     is_valid = validation_report.get("isValid", False)
 
+    execution_ms = int((time.perf_counter() - started) * 1000) or 1
+    optimization_id = f"OPT-{uuid.uuid4().hex[:6].upper()}"
+
+    opt_status = "SUCCESS" if is_valid else "VALIDATION_FAILED"
+
     # Update database schedule records with verified constraint validation status
     for blk in scheduled_blocks:
         blk_db = db.query(ScheduleDB).filter(ScheduleDB.id == blk["id"]).first()
         if blk_db:
             blk_db.safety_validated = is_valid
+            if not is_valid:
+                blk_db.status = "REJECTED_VALIDATION_FAILURE"
+                blk_db.controller_approval = "Validation Rejected: Hard Safety Constraint Violation"
+            else:
+                blk_db.status = "Proposed"
+
+    # Update tasks status in DB: ONLY enter approval workflow if schedule is mathematically valid
+    for t_obj in scheduled_task_objs:
+        t_record = db.query(TaskDB).filter(TaskDB.id == t_obj["id"]).first()
+        if t_record:
+            if is_valid:
+                t_record.status = "Proposed"
+                t_record.hitl_status = "PENDING_REVIEW"
+            else:
+                t_record.status = "Pending"
+                t_record.hitl_status = "VALIDATION_BLOCKED"
+            t_record.updated_at = datetime.utcnow()
+
+    ml_assisted_count = sum(1 for t in scheduled_task_objs if task_ml_meta.get(t["id"], {}).get("mlAssisted", False))
+    avg_overrun = round(
+        sum(task_ml_meta.get(t["id"], {}).get("overrunRiskPercent", 0.0) for t in scheduled_task_objs) / len(scheduled_task_objs),
+        1
+    ) if scheduled_task_objs else 0.0
 
     result = {
         "optimizationId": optimization_id,
@@ -606,48 +617,50 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
         "validation": validation_report,
         "constraintValidated": is_valid,
         "summary": {
-            "tasksScheduled": len(scheduled_task_objs),
-            "tasksNotScheduled": not_scheduled_count,
+            "tasksScheduled": len(scheduled_task_objs) if is_valid else 0,
+            "tasksNotScheduled": not_scheduled_count if is_valid else len(eligible_tasks),
             "conflictsResolved": conflicts_resolved,
-            "bundlesCreated": len(new_bundles),
-            "totalBlockDurationHours": round(optimized_hours, 2),
+            "bundlesCreated": len(new_bundles) if is_valid else 0,
+            "totalBlockDurationHours": round(optimized_hours, 2) if is_valid else 0.0,
             "manualPlanningDowntimeHours": round(manual_hours, 2),
-            "optimizedDowntimeHours": round(optimized_hours, 2),
-            "downtimeSavedHours": saved_hours,
-            "downtimeSavingPercent": saved_percent,
-            "networkUtilization": f"{utilization}%",
-            "mlAssistedTasks": ml_assisted_count,
+            "optimizedDowntimeHours": round(optimized_hours, 2) if is_valid else 0.0,
+            "downtimeSavedHours": saved_hours if is_valid else 0.0,
+            "downtimeSavingPercent": saved_percent if is_valid else 0.0,
+            "networkUtilization": f"{utilization}%" if is_valid else "0.0%",
+            "mlAssistedTasks": ml_assisted_count if is_valid else 0,
             "averageOverrunRiskPercent": avg_overrun,
         },
-        "scheduledBlocks": scheduled_blocks,
-        "bundles": new_bundles,
+        "scheduledBlocks": scheduled_blocks if is_valid else [],
+        "rejectedBlocks": scheduled_blocks if not is_valid else [],
+        "bundles": new_bundles if is_valid else [],
         "mlAssisted": True,
-        "status": "SUCCESS",
+        "status": opt_status,
     }
 
-    # Persist optimization run
+    # Persist optimization run with truthful validation status
     db_run = OptimizationRunDB(
         id=optimization_id,
         engine=ENGINE_NAME,
         execution_time_ms=execution_ms,
         timestamp=datetime.utcnow().isoformat() + "Z",
         summary=result["summary"],
-        scheduled_blocks=scheduled_blocks,
-        bundles=new_bundles,
-        status="SUCCESS",
+        scheduled_blocks=scheduled_blocks if is_valid else [],
+        bundles=new_bundles if is_valid else [],
+        status=opt_status,
         created_at=datetime.utcnow()
     )
     db.add(db_run)
 
     # Persist official OptimizationJobDB record for async polling
+    job_status = "COMPLETED" if (is_valid and len(open_conflicts) == 0) else ("VALIDATION_FAILED" if not is_valid else "NEEDS_REVIEW")
     db_job = OptimizationJobDB(
         id=optimization_id,
         corridor=",".join(corridors),
         date=range_start if range_start != "0000-01-01" else datetime.utcnow().strftime("%Y-%m-%d"),
-        status="COMPLETED" if len(open_conflicts) == 0 else "NEEDS_REVIEW",
+        status=job_status,
         solver_engine=ENGINE_NAME,
         total_requests=len(eligible_tasks),
-        scheduled_count=len(scheduled_blocks),
+        scheduled_count=len(scheduled_blocks) if is_valid else 0,
         conflict_count=len(open_conflicts),
         runtime_ms=execution_ms,
         objective_value=float(result["summary"].get("downtimeSavingPercent", 0.0)),
@@ -657,7 +670,7 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
     )
     db.add(db_job)
 
-    if len(scheduled_task_objs) > 0:
+    if is_valid and len(scheduled_task_objs) > 0:
         notif_id = f"NOTIF-{uuid.uuid4().hex[:8].upper()}"
         notif_entry = NotificationDB(
             id=notif_id,
@@ -672,12 +685,30 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
         )
         db.add(notif_entry)
         broadcast_event("NOTIFICATION_CREATED", notif_entry.to_dict())
+    elif not is_valid:
+        notif_id = f"NOTIF-{uuid.uuid4().hex[:8].upper()}"
+        notif_entry = NotificationDB(
+            id=notif_id,
+            type="error",
+            title="Optimization Validation Failed",
+            message=f"Optimizer produced invalid schedule with {validation_report.get('hardViolationsCount', 0)} hard constraint violations. Blocks rejected from approval workflow.",
+            timestamp="Just now",
+            read=False,
+            category="Optimization",
+            related_id=optimization_id,
+            created_at=datetime.utcnow()
+        )
+        db.add(notif_entry)
+        broadcast_event("NOTIFICATION_CREATED", notif_entry.to_dict())
 
     db.commit()
 
     # Broadcast real-time events to all connected clients
     broadcast_event("OPTIMIZATION_COMPLETED", result)
-    broadcast_event("SCHEDULE_PROPOSED", {"count": len(scheduled_blocks)})
+    if is_valid:
+        broadcast_event("SCHEDULE_PROPOSED", {"count": len(scheduled_blocks)})
+    else:
+        broadcast_event("OPTIMIZATION_VALIDATION_FAILED", {"optimizationId": optimization_id, "violations": validation_report.get("violations", [])})
     broadcast_event("METRICS_UPDATED", {"reason": "OPTIMIZATION_COMPLETED"})
 
     return result

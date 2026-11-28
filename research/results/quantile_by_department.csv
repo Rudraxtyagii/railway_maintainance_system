@@ -1,5 +1,5 @@
-Department,Sample Count,Empirical Coverage %,Mean Buffer (mins)
-Signal & Telecom,122,94.26,26.2
-Traction Distribution,104,88.46,14.9
-Operating,48,97.92,24.3
-Engineering,206,89.81,17.9
+Department,Sample Count,Empirical Coverage %,Mean Buffer (mins),Status
+Engineering,158,96.84,16.2,COMPLIANT
+Signal & Telecom,91,95.6,20.5,COMPLIANT
+Traction Distribution,76,96.05,13.1,COMPLIANT
+Operating,35,97.14,18.9,COMPLIANT

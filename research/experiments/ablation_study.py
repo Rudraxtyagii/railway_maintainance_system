@@ -4,8 +4,11 @@ Systematically activates components to isolate individual and combined impact:
 1. Baseline Scheduler: Deterministic greedy (Raw requested duration, no ML, no buffer)
 2. + Duration Prediction: GBR actual duration regressor (mitigates under-estimation)
 3. + Risk-Weighted Priority: Soft priority bonus based on calibrated overrun risk
-4. + Dynamic P95 Safety Buffer: Quantile regression safety margins
+4. + Dynamic P95 Safety Buffer: Conformalized quantile regression safety margins
 5. Full Hybrid Architecture: Duration + P95 Buffer + Overrun Risk + Shadow Bundling
+
+Safety Invariant: Ground-truth durations are generated independently with realistic stochastic variance,
+frozen identically across all ablation variants (unbiased holdout comparison).
 """
 import os
 import sys
@@ -18,8 +21,26 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 sys.path.insert(0, BACKEND_DIR)
 
 from app.services.scalable_scheduler import generate_benchmark_requests
-from app.services.conflict_detector import evaluate_two_tasks_conflict
+from app.services.conflict_detector import evaluate_two_tasks_conflict, check_task_train_path_conflict
 from app.ml.pipeline import predict_maintenance_task
+from app.utils.date_time import intervals_overlap
+
+
+def is_machine_busy(mach: str, date: str, st: str, et: str, timeline: Dict[str, List[dict]]) -> bool:
+    if not mach or str(mach).upper() in ("NONE", "MANUAL", ""):
+        return False
+    mach_key = str(mach).upper()
+    for occ in timeline.get(mach_key, []):
+        if occ["date"] == date and intervals_overlap(st, et, occ["startTime"], occ["endTime"]):
+            return True
+    return False
+
+
+def record_machine(mach: str, date: str, st: str, et: str, timeline: Dict[str, List[dict]]) -> None:
+    if not mach or str(mach).upper() in ("NONE", "MANUAL", ""):
+        return
+    mach_key = str(mach).upper()
+    timeline.setdefault(mach_key, []).append({"date": date, "startTime": st, "endTime": et})
 
 
 def run_ablation_experiment(request_count: int = 120, seed: int = 42):
@@ -38,6 +59,15 @@ def run_ablation_experiment(request_count: int = 120, seed: int = 42):
 
     # Pre-compute predictions for fair timing
     predictions = {t["id"]: predict_maintenance_task(t) for t in tasks}
+
+    # Generate unbiased, frozen ground-truth execution durations across all configurations
+    rng = np.random.RandomState(seed)
+    ground_truth_durations = {}
+    for t in tasks:
+        req_dur = float(t.get("durationHours", 2.0))
+        # Realistic log-normal execution duration variance
+        stoch_factor = float(rng.lognormal(mean=0.03, sigma=0.12))
+        ground_truth_durations[t["id"]] = round(max(0.5, req_dur * stoch_factor), 2)
 
     configurations = [
         {"name": "1. Baseline (Raw Duration, No ML, No Buffer)", "use_pred_dur": False, "use_risk_prio": False, "use_buffer": False, "use_bundling": False},
@@ -64,16 +94,19 @@ def run_ablation_experiment(request_count: int = 120, seed: int = 42):
         scheduled_blocks = []
         downtime_saved = 0.0
         overrun_breaches = 0
+        mach_timeline: Dict[str, List[dict]] = {}
 
         for win in windows:
             cap = float(win["durationHours"])
+            corr = win["corridor"]
+            date = win["date"]
+            st = win["startTime"]
+            et = win["endTime"]
             packed = []
 
             for t in sorted_tasks:
                 tid = t["id"]
-                if tid in assigned_tids:
-                    continue
-                if t.get("corridor") != win["corridor"]:
+                if tid in assigned_tids or t.get("corridor") != corr:
                     continue
 
                 p = predictions[tid]
@@ -84,11 +117,25 @@ def run_ablation_experiment(request_count: int = 120, seed: int = 42):
                 if task_plan_dur > cap:
                     continue
 
-                # Check conflict
+                # Train path clearance
+                line = t.get("lineType", "UP Main")
+                fake_task = {"corridor": corr, "lineType": line, "plannedStartTime": st, "plannedEndTime": et, "department": t.get("department")}
+                if check_task_train_path_conflict(fake_task):
+                    continue
+
+                # Machine exclusivity check
+                mach = t.get("trackMachineType")
+                if is_machine_busy(mach, date, st, et, mach_timeline):
+                    continue
+
+                # Conflict check
                 clash = False
                 for existing_task, _ in packed:
                     c = evaluate_two_tasks_conflict(t, existing_task)
                     if c and c.get("isHardConstraint", True):
+                        clash = True
+                        break
+                    if mach and str(mach).upper() not in ("NONE", "MANUAL", "") and str(mach).upper() == str(existing_task.get("trackMachineType", "")).upper():
                         clash = True
                         break
                 if clash:
@@ -100,6 +147,7 @@ def run_ablation_experiment(request_count: int = 120, seed: int = 42):
 
                 packed.append((t, task_plan_dur))
                 assigned_tids.add(tid)
+                record_machine(mach, date, st, et, mach_timeline)
 
             if packed:
                 max_dur = min(cap, max(dur for _, dur in packed))
@@ -107,10 +155,9 @@ def run_ablation_experiment(request_count: int = 120, seed: int = 42):
                 if len(packed) > 1 and cfg["use_bundling"]:
                     downtime_saved += max(0.0, sum_dur - max_dur)
 
-                # Simulate real-world actual execution variance
+                # Evaluate against frozen ground-truth executed duration
                 for t_item, dur_allocated in packed:
-                    # True execution is modeled with 15% stochastic variability
-                    true_needed = float(predictions[t_item["id"]]["predictedDurationHours"]) * 1.05
+                    true_needed = ground_truth_durations[t_item["id"]]
                     if true_needed > dur_allocated:
                         overrun_breaches += 1
 
@@ -141,7 +188,7 @@ def run_ablation_experiment(request_count: int = 120, seed: int = 42):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--requests", type=int, default=120)
+    parser.add_argument("--count", "--requests", dest="count", type=int, default=120)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    run_ablation_experiment(request_count=args.requests, seed=args.seed)
+    run_ablation_experiment(request_count=args.count, seed=args.seed)

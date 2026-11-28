@@ -1,3 +1,4 @@
-Scheduling Strategy,Mean Passenger Delay (mins),Mean Delayed Trains,Punctuality Rate %,Delay Reduction %
-Baseline Scheduling (Zero Safety Buffer),15.0,0.46,95.4,Baseline (0.0%)
-ML-Assisted P95 Buffer Scheduling (RAILBLOCK),3.3,0.12,98.8,78.2%
+Simulation Metric,Baseline (Deterministic Unbuffered),ML-Assisted (Conformalized P95 Buffer),Improvement %
+Mean Cascade Delay (Minutes / Day),8.1,0.0,-100.0%
+Average Trains Delayed per Day,0.38,0.0,-100.0%
+Punctuality Preservation Rate %,96.2%,100.0%,+3.8pp

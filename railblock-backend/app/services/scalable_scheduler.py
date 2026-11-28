@@ -114,6 +114,19 @@ class ScalableRailwayScheduler:
             t for t in tasks if any(t["id"] in b["taskIds"] for b in all_scheduled_blocks)
         ])
 
+        # 4. Strict Schedule Validation Safety Filter
+        from app.services.schedule_validator import ScheduleValidator
+        validator = ScheduleValidator()
+        tasks_lookup = {t["id"]: t for t in tasks}
+        v_rep = validator.validate_schedule(all_scheduled_blocks, tasks_lookup=tasks_lookup)
+        if v_rep.get("hardViolationsCount", 0) > 0:
+            bad_bids = set()
+            for v in v_rep.get("violations", []):
+                if v.get("severity") == "HARD":
+                    for bid in v.get("affectedBlockIds", []):
+                        bad_bids.add(bid)
+            all_scheduled_blocks = [b for b in all_scheduled_blocks if b.get("id") not in bad_bids]
+
         total_runtime_ms = round((time.time() - start_time) * 1000.0, 2)
         total_runtime_sec = round(total_runtime_ms / 1000.0, 3)
 

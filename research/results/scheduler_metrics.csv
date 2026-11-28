@@ -1,6 +1,6 @@
 Algorithm,Tasks Scheduled,Scheduling Rate %,Corridor Utilization %,Hard Violations,Validation Status,Runtime (ms)
-"First-Come, First-Served (FCFS)",8,5.3,79.1,1,INVALID,0.23
-Priority-Based Greedy,8,5.3,75.9,1,INVALID,0.27
-Constraint-Based Greedy (No ML),102,68.0,95.5,359,INVALID,6.63
-ML-Assisted Greedy (RAILBLOCK),37,24.7,73.8,22,INVALID,965.46
-OR-Tools CP-SAT Optimization,14,9.3,100.0,22,INVALID,1096.52
+"First-Come, First-Served (FCFS)",8,5.3,79.1,0,VALID,0.42
+Priority-Based Greedy,8,5.3,81.4,0,VALID,0.29
+Constraint-Based Greedy (No ML),67,44.7,94.1,0,VALID,3.61
+ML-Assisted Greedy (RAILBLOCK),62,41.3,94.9,0,VALID,972.79
+OR-Tools CP-SAT Optimization,27,18.0,100.0,0,VALID,1395.35

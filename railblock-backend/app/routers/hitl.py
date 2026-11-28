@@ -79,6 +79,12 @@ def submit_hitl_review_decision(
         }
 
         if action_upper == "APPROVE":
+            if task.hitl_status == "VALIDATION_BLOCKED":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Cannot approve task '{task.id}': task was rejected by independent schedule validation due to hard constraint violations. Modify window parameters to resolve violations first."
+                )
+
             # Strict Safety Enforcement: Block approval if open conflicts exist
             open_conflicts = db.query(ConflictDB).filter(ConflictDB.status.in_(["Open", "OPEN"])).all()
             task_conflicts = [

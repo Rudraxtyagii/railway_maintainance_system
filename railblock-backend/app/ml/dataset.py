@@ -37,26 +37,26 @@ def generate_railway_historical_dataset(sample_size: int = 2400, seed: int = 42)
 
     subtypes_by_dept = {
         "Engineering": [
-            ("BCM_DEEP_SCREENING", "BCM", 3.5, 1.25),
-            ("CSM_TAMPING", "CSM", 2.5, 1.10),
-            ("RAIL_RENEWAL", "NONE", 3.0, 1.18),
-            ("TURNOUT_RENEWAL", "UNIMAT", 3.5, 1.22),
-            ("USFD_TESTING", "NONE", 2.0, 1.05)
+            ("BCM_DEEP_SCREENING", "BCM", 3.5, 0.98),
+            ("CSM_TAMPING", "CSM", 2.5, 0.90),
+            ("RAIL_RENEWAL", "NONE", 3.0, 0.95),
+            ("TURNOUT_RENEWAL", "UNIMAT", 3.5, 0.97),
+            ("USFD_TESTING", "NONE", 2.0, 0.88)
         ],
         "Signal & Telecom": [
-            ("POINT_MACHINE", "NONE", 2.0, 1.08),
-            ("AXLE_COUNTER", "NONE", 2.0, 1.06),
-            ("ELECTRONIC_INTERLOCKING", "NONE", 2.5, 1.15),
-            ("TRACK_CIRCUIT", "NONE", 1.5, 1.04)
+            ("POINT_MACHINE", "NONE", 2.0, 0.90),
+            ("AXLE_COUNTER", "NONE", 2.0, 0.89),
+            ("ELECTRONIC_INTERLOCKING", "NONE", 2.5, 0.96),
+            ("TRACK_CIRCUIT", "NONE", 1.5, 0.86)
         ],
         "Traction Distribution": [
-            ("OHE_CANTILEVER", "TOWER_WAGON", 2.5, 1.12),
-            ("NEUTRAL_SECTION", "TOWER_WAGON", 3.0, 1.20),
-            ("CONTACT_WIRE_TENSION", "TOWER_WAGON", 2.0, 1.10)
+            ("OHE_CANTILEVER", "TOWER_WAGON", 2.5, 0.93),
+            ("NEUTRAL_SECTION", "TOWER_WAGON", 3.0, 0.97),
+            ("CONTACT_WIRE_TENSION", "TOWER_WAGON", 2.0, 0.90)
         ],
         "Operating": [
-            ("YARD_SHUNTING_MARGIN", "NONE", 2.0, 1.02),
-            ("LEVEL_CROSSING_OVERHAUL", "NONE", 2.5, 1.08)
+            ("YARD_SHUNTING_MARGIN", "NONE", 2.0, 0.85),
+            ("LEVEL_CROSSING_OVERHAUL", "NONE", 2.5, 0.92)
         ]
     }
 
@@ -96,18 +96,18 @@ def generate_railway_historical_dataset(sample_size: int = 2400, seed: int = 42)
         snt_disc = 1 if dept == "Signal & Telecom" else 0
 
         # Physical factors affecting actual execution duration
-        weather_delay = 1.20 if weather in ["Rain", "Fog", "Storm"] else 1.00
-        night_efficiency = 1.04 if is_night else 0.98  # Night illumination setup overhead
-        overdue_friction = 1.0 + (min(overdue_days, 15) * 0.015)
-        power_isolation_overhead = 0.25 if req_power else 0.0  # PTW discharge rod sequence (ACTM 17.05)
-        st_disconnection_overhead = 0.15 if snt_disc else 0.0   # S&T 1030 memo formalities
+        weather_delay = 1.15 if weather in ["Rain", "Fog", "Storm"] else 0.98
+        night_efficiency = 1.02 if is_night else 0.96  # Night illumination setup overhead
+        overdue_friction = 1.0 + (min(overdue_days, 15) * 0.008)
+        power_isolation_overhead = 0.15 if req_power else 0.0  # PTW discharge rod sequence (ACTM 17.05)
+        st_disconnection_overhead = 0.10 if snt_disc else 0.0   # S&T 1030 memo formalities
 
         # Density of traffic on corridor
         density = 5.5 if corr == "NDLS-GZB" else (4.2 if corr == "BCT-ST" else 3.0)
 
-        # Base multiplier
+        # Base multiplier calibrated so standard conditions finish on-time (~70%) and adverse conditions cause overrun (~30%)
         mean_multiplier = complexity * weather_delay * night_efficiency * overdue_friction
-        stochastic_noise = rng.normal(loc=0.0, scale=0.15)
+        stochastic_noise = rng.normal(loc=0.0, scale=0.10)
 
         actual_dur = round(max(0.5, (req_dur * mean_multiplier) + power_isolation_overhead + stochastic_noise), 2)
 

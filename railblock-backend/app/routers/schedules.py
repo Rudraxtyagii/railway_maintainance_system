@@ -177,6 +177,21 @@ def approve_schedule(
     if block.status == "Published":
         raise ProblemException(409, "Conflict", f"Block '{schedule_id}' has already been published to COA/FOIS.")
 
+    if block.status == "REJECTED_VALIDATION_FAILURE":
+        raise ProblemException(409, "Validation Failure", f"Cannot approve schedule block '{schedule_id}'. Block was rejected due to hard constraint safety violations.")
+
+    # Independent Constraint Validation Check before controller sanction
+    from app.services.schedule_validator import ScheduleValidator
+    validator = ScheduleValidator()
+    val_report = validator.validate_schedule([block.to_dict()])
+    if not val_report.get("isValid", False):
+        viol_descs = "; ".join(v["description"] for v in val_report.get("violations", []) if v.get("severity") == "HARD")
+        raise ProblemException(
+            409,
+            "Constraint Validation Failure",
+            f"Cannot approve schedule block '{schedule_id}'. ScheduleValidator detected hard constraint violations: {viol_descs}"
+        )
+
     # Safety check: ensure no active open conflicts exist for the associated tasks or corridor
     if block.task_ids:
         open_conflicts = db.query(ConflictDB).filter(ConflictDB.status.in_(["Open", "OPEN"])).all()

@@ -180,7 +180,9 @@ def plot_simulation_delay():
     fig, ax = plt.subplots(figsize=(7, 4.5), dpi=300)
 
     strategies = ["Baseline\n(Zero Buffer)", "RAILBLOCK\n(P95 Dynamic Buffer)"]
-    delays = df["Mean Passenger Delay (mins)"].tolist()
+    base_delay = float(df.loc[0, "Baseline (Deterministic Unbuffered)"])
+    ml_delay = float(df.loc[0, "ML-Assisted (Conformalized P95 Buffer)"])
+    delays = [base_delay, ml_delay]
 
     bars = ax.bar(strategies, delays, color=[COLOR_RUBY, COLOR_EMERALD], width=0.4)
     ax.set_ylabel("Mean Cascade Train Delay (minutes)", fontsize=10, fontweight="bold")
@@ -189,7 +191,7 @@ def plot_simulation_delay():
 
     for bar in bars:
         h = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width()/2, h + 1.0, f"{h:.1f} mins", ha="center", va="bottom", fontweight="bold")
+        ax.text(bar.get_x() + bar.get_width()/2, h + 0.3, f"{h:.1f} mins", ha="center", va="bottom", fontweight="bold")
 
     plt.tight_layout()
     out_png = os.path.join(FIGURES_DIR, "delay_simulation_comparison.png")
