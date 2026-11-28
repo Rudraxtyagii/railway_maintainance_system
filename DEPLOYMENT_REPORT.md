@@ -1,12 +1,13 @@
-# RAILBLOCK v3.0: Production Deployment & Infrastructure Report
+# RAILBLOCK: Demonstration Prototype Deployment & Infrastructure Report
 
 **Project:** RAILBLOCK (SIH Problem Statement 26027)  
-**Ministry:** Ministry of Railways / Centre for Railway Information Systems (CRIS)  
-**Release Version:** v3.0.0 (Production-Ready)  
+**System Classification:** Deployed Demonstration Prototype (Research & Evaluation Edition)  
+**Affiliation Disclaimer:** Developed for Smart India Hackathon PS 26027 as a research prototype. Not an official CRIS production system.  
+**Release Version:** v4.0.0-demo  
 **Target Infrastructure:**  
-- **Frontend:** Vercel (React 19 / Vite SPA)  
-- **Backend:** Render (FastAPI / Uvicorn Docker Container with Dynamic Port Binding)  
-- **Database:** Render Managed PostgreSQL 16 (Centralized Persistent Source of Truth)  
+- **Frontend:** Vercel (React 19 / Vite SPA demonstration interface)  
+- **Backend:** Render (FastAPI / Uvicorn Docker Container)  
+- **Database:** PostgreSQL 16 (Demonstration relational store)  
 - **Realtime Layer:** Bi-directional WebSockets (`wss://`) with Server-Sent Events (SSE) Fallback  
 
 ---

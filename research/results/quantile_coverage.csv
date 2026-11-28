@@ -1,0 +1,7 @@
+Metric,Value,Target Guarantee
+Empirical Holdout Coverage (P95 Model),91.46%,>= 95.0%
+Empirical Coverage (Mean Model),44.79%,~50.0%
+Empirical Coverage (Raw Requested Duration),3.96%,Uncertain
+Pinball Loss (alpha=0.95),0.0228,Minimized
+Mean Dynamic Buffer Allocated,20.0 minutes,[15 - 45 mins]
+Underestimation Frequency (P95 Breach Rate),8.54%,<= 5.0%

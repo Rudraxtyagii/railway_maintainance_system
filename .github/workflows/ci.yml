@@ -1,0 +1,73 @@
+name: RAILBLOCK CI & Research Benchmark Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-tests:
+    name: Backend Unit Tests & Schedule Constraints
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r railblock-backend/requirements.txt
+          pip install scikit-learn pandas ortools matplotlib scipy pytest
+
+      - name: Run Pytest Test Suite
+        run: |
+          pytest tests/ -v
+
+      - name: Run Backend Integration Test Suites
+        run: |
+          cd railblock-backend
+          python test_railblock_remediation.py
+          python test_priority_governance.py
+          python test_railblock_audit_v3.py
+          python test_railway_scheduling_suite.py
+
+  research-benchmark:
+    name: Reproducible Research Benchmark Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r railblock-backend/requirements.txt
+          pip install scikit-learn pandas ortools matplotlib scipy
+
+      - name: Run Fast Benchmark Suite
+        run: |
+          python research/experiments/train_models.py --samples 500
+          python research/experiments/evaluate_quantile_coverage.py --samples 500
+          python research/experiments/evaluate_risk_calibration.py --samples 500
+          python research/experiments/benchmark_schedulers.py --requests 50
+          python research/experiments/ablation_study.py --requests 40
+          python research/experiments/railway_simulation.py --runs 10
+          python research/experiments/generate_figures.py
+
+      - name: Verify Generated Research Artifacts
+        run: |
+          ls -la research/results/*.csv
+          ls -la research/figures/*.png

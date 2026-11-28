@@ -1,0 +1,6 @@
+Model,MAE (hours),RMSE (hours),R2 Score,Training Time (s),Inference Latency (ms/sample)
+Requested Duration Baseline,0.81,1.009,0.263,0.0,0.0
+Linear Regression,0.146,0.184,0.975,0.004,0.0005
+Ridge Regression (alpha=1.0),0.146,0.184,0.975,0.002,0.0003
+Random Forest Regressor (n=100),0.172,0.222,0.964,0.151,0.0303
+Gradient Boosting Regressor (deployed),0.125,0.159,0.982,0.361,0.0039

@@ -1,0 +1,6 @@
+Ablation Configuration,Tasks Scheduled,Scheduling Rate %,Simulated Overrun Rate %,Downtime Saved (hours)
+"1. Baseline (Raw Duration, No ML, No Buffer)",4,3.3,100.0,0.0
+2. + Duration Regressor Only,4,3.3,100.0,0.0
+3. + Risk-Weighted Priority,4,3.3,100.0,0.0
+4. + Dynamic P95 Buffer,4,3.3,0.0,0.0
+5. Full Hybrid Architecture (+ Shadow Bundling),26,21.7,0.0,56.47

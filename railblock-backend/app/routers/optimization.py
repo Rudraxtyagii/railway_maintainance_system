@@ -105,7 +105,9 @@ def get_optimization_inputs(db: Session = Depends(get_db)):
     return {
         "totalPendingTasks": len(tasks_list),
         "highPriorityTasks": len(high_priority),
-        "availableWindows": max(len(windows_list), len(corridors_covered) * 2 if corridors_covered else 0),
+        "registeredWindows": len(windows_list),
+        "estimatedCandidateWindows": len(corridors_covered) * 2 if corridors_covered else 0,
+        "availableWindows": len(windows_list),
         "detectedConflicts": len(conflicts_list),
         "bundleCandidates": len(bundles_list),
         "corridorsCovered": len(corridors_covered),
@@ -166,10 +168,10 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
         except Exception as exc:
             logger.warning(f"ML prediction fallback for task {tid}: {exc}")
             pred_dur = req_duration
-            overrun_pct = 0.0
-            risk_lvl = "Low"
-            rec_buf = 0
-            plan_dur = req_duration
+            overrun_pct = -1.0  # Sentinel: ML prediction unavailable / inference failure
+            risk_lvl = "Unknown"
+            rec_buf = 15  # Documented conservative 15-minute fallback buffer
+            plan_dur = round(req_duration + (rec_buf / 60.0), 2)
             eff_score = float(base_prio)
             ml_ok = False
 
@@ -222,6 +224,10 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             # Hard Constraint 3: Physical Capacity Limit (Requested duration must fit inside window capacity)
             req_dur = task_ml_meta[tid]["requestedDurationHours"]
             if req_dur > capacity:
+                continue
+            # Hard Constraint 3b: Planning Duration Limit (Requested + Recommended buffer must fit window capacity)
+            plan_dur = task_ml_meta[tid]["planningDurationHours"]
+            if plan_dur > capacity:
                 continue
             # Hard Constraint 4: Hard Safety Conflict Guard (Do not bundle clashing tasks)
             if _has_hard_conflict_with_any(task, packed, open_conflicts):
@@ -301,7 +307,8 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             "dateMatch": True,
             "capacityValid": True,
             "noConflict": True,
-            "safetyValidated": True,
+            "constraintChecked": True,
+            "safetyValidated": False,
         }
         selection_reason = (
             f"Satisfies corridor {window['corridor']} window ({window.get('startTime', '01:30')}–{window.get('endTime', '04:30')}); "
@@ -329,7 +336,7 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             "powerBlockGranted": False,
             "controllerApproval": "Pending Section Controller Review",
             "speedRestrictionKmph": block_speed_restriction,
-            "efficiencyGainPercent": efficiency_gain if efficiency_gain > 0 else 35.0,
+            "efficiencyGainPercent": round(efficiency_gain, 1),
             "requestedDurationHours": blk_req_dur,
             "predictedDurationHours": blk_pred_dur,
             "overrunRiskPercent": blk_overrun_pct,
@@ -366,7 +373,7 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
             speed_restriction_kmph=block_speed_restriction,
             efficiency_gain_percent=block["efficiencyGainPercent"],
             ptw_status="Pending",
-            safety_validated=True,
+            safety_validated=False,
             caution_order_generated=False,
             created_at=datetime.utcnow()
         )
@@ -468,7 +475,8 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
                 "dateMatch": True,
                 "capacityValid": True,
                 "noConflict": True,
-                "safetyValidated": True,
+                "constraintChecked": True,
+                "safetyValidated": False,
             }
             selection_reason = (
                 f"Synthesized night window for corridor {corr}; accommodated {blk_buffer_mins}m ML safety buffer "
@@ -533,7 +541,7 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
                 speed_restriction_kmph=block_speed_restriction,
                 efficiency_gain_percent=efficiency_gain,
                 ptw_status="Pending",
-                safety_validated=True,
+                safety_validated=False,
                 caution_order_generated=False,
                 created_at=datetime.utcnow()
             )
@@ -571,11 +579,32 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
         1
     ) if scheduled_task_objs else 0.0
 
+    # --------------------------------------------------------------------------
+    # INDEPENDENT SCHEDULE VALIDATION ENGINE (Phase 4 Verification)
+    # --------------------------------------------------------------------------
+    from app.services.schedule_validator import ScheduleValidator
+    validator = ScheduleValidator()
+    tasks_lookup = {t["id"]: t for t in eligible_tasks}
+    validation_report = validator.validate_schedule(
+        scheduled_blocks=scheduled_blocks,
+        tasks_lookup=tasks_lookup,
+        registered_windows=raw_windows
+    )
+    is_valid = validation_report.get("isValid", False)
+
+    # Update database schedule records with verified constraint validation status
+    for blk in scheduled_blocks:
+        blk_db = db.query(ScheduleDB).filter(ScheduleDB.id == blk["id"]).first()
+        if blk_db:
+            blk_db.safety_validated = is_valid
+
     result = {
         "optimizationId": optimization_id,
         "engine": ENGINE_NAME,
         "executionTimeMs": execution_ms,
         "timestamp": datetime.utcnow().isoformat() + "Z",
+        "validation": validation_report,
+        "constraintValidated": is_valid,
         "summary": {
             "tasksScheduled": len(scheduled_task_objs),
             "tasksNotScheduled": not_scheduled_count,
@@ -616,12 +645,12 @@ def run_optimization(body: OptimizationRequest, db: Session = Depends(get_db)):
         corridor=",".join(corridors),
         date=range_start if range_start != "0000-01-01" else datetime.utcnow().strftime("%Y-%m-%d"),
         status="COMPLETED" if len(open_conflicts) == 0 else "NEEDS_REVIEW",
-        solver_engine="Hybrid ML + OR-Tools CP-SAT (v9.15)",
+        solver_engine=ENGINE_NAME,
         total_requests=len(eligible_tasks),
         scheduled_count=len(scheduled_blocks),
         conflict_count=len(open_conflicts),
         runtime_ms=execution_ms,
-        objective_value=float(result["summary"].get("efficiencyGainPercent", 35.0)),
+        objective_value=float(result["summary"].get("downtimeSavingPercent", 0.0)),
         result_summary=result["summary"],
         created_at=datetime.utcnow(),
         completed_at=datetime.utcnow()
