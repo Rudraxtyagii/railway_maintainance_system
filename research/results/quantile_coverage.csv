@@ -1,8 +1,8 @@
 Metric,Value,Target Guarantee
-Empirical Holdout Coverage (Conformalized P95),96.39%,>= 95.0%
-Empirical Coverage (Uncalibrated Raw P95),91.11%,~90-92%
-Empirical Coverage (Mean Duration Model),45.28%,~50.0%
-Empirical Coverage (Raw Requested Duration),55.0%,Uncertain
-"Pinball Loss (alpha=0.95, Calibrated)",0.0146,Minimized
-Mean Conformal Safety Buffer Allocated,16.9 minutes,[15 - 45 mins]
-Underestimation Frequency (P95 Breach Rate),3.61%,<= 5.0%
+Empirical Holdout Coverage (Conformalized P95),100.0%,>= 95.0%
+Empirical Coverage (Uncalibrated Raw P95),86.67%,~90-92%
+Empirical Coverage (Mean Duration Model),45.33%,~50.0%
+Empirical Coverage (Raw Requested Duration),61.33%,Uncertain
+"Pinball Loss (alpha=0.95, Calibrated)",0.0305,Minimized
+Mean Conformal Safety Buffer Allocated,37.2 minutes,[15 - 45 mins]
+Underestimation Frequency (P95 Breach Rate),0.0%,<= 5.0%
